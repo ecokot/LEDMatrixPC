@@ -205,6 +205,18 @@ async def run_probe() -> int:
                     effect_command_sent=False,
                 )
                 return 8
+            if (
+                state["mode"] == 0x67
+                and state["effect_id"] == EFFECT_ID
+                and state["speed"] == EFFECT_SPEED
+            ):
+                emit(
+                    "refused",
+                    reason="requested_effect_and_speed_are_already_active",
+                    state=state,
+                    effect_command_sent=False,
+                )
+                return 9
 
             # Drop any queued pre-command state so only a new notification can confirm the effect.
             while not notifications.empty():
