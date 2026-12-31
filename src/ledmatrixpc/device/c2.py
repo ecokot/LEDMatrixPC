@@ -209,11 +209,13 @@ class C2Device:
         self._write_characteristic = None
         self._notify_characteristic = None
         self.state = None
-        if client and client.is_connected:
-            if notify_char is not None:
-                try:
-                    await client.stop_notify(notify_char)
-                except Exception:
-                    pass
-            await client.disconnect()
-        self._intentional_disconnect = False
+        try:
+            if client and client.is_connected:
+                if notify_char is not None:
+                    try:
+                        await client.stop_notify(notify_char)
+                    except Exception:
+                        pass
+                await client.disconnect()
+        finally:
+            self._intentional_disconnect = False
