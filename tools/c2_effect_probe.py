@@ -1,8 +1,8 @@
-"""Guarded one-command probe for a built-in effect on the user's IOTBT C2 curtain.
+"""Guarded probe for built-in effects on the user's IOTBT C2 curtain.
 
 This probe performs one read-only state query, verifies the exact target and C2/400-LED
-state, then sends exactly one E0 02 effect command (one selected ID 1-17, speed 50,
-brightness 50). Single mode sends one selected ID. Cycle mode sends IDs 1-17 once each with a configurable hold time. No command is retried.
+state, then sends either one selected E0 02 effect command or a single 1-17 cycle.
+Speed and brightness are 50. No command is retried.
 It never sends power/color commands, EA 01..04 uploads, or writes to FE00/FF11.
 
 Actual execution requires --allow-state-change and an exact interactive confirmation.
