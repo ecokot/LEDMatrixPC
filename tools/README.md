@@ -120,3 +120,23 @@ The physical test is intentionally gated by both `--allow-flash-write` and
 - never writes to `FE00/FF11`.
 
 **Important:** this physical test replaces the animation stored in device flash. The previous flash contents cannot be backed up or restored by the probe. Do not run it until the user has explicitly approved this one-frame flash-write test. Physical validation on the user's exact C2 device succeeded on 2026-12-31: EA 01, EA 02, EA 03 (frame 1), and EA 04 all received status-0 ACKs; E2 09 playback was confirmed by state response (mode 0x74, play_mode 2, 400 LEDs). The user visually confirmed the multicolour test pattern. The previous flash animation was overwritten and was not backed up. This remains an experimental one-frame probe, not the production transport.
+
+
+## Experimental direct-effect C2 probe
+
+`tools/c2_effect_probe.py` prepares a single built-in effect test. It is separate from the flash-upload probe and does not import or call its upload functions.
+
+Offline packet preview (no BLE scan, connection or writes):
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --dry-run
+```
+
+The physical test requires `--allow-state-change` and the exact interactive phrase `RUN C2 EFFECT 10`. It is deliberately fixed to the known target address and sends exactly one command: effect ID 10, speed 50, brightness 50. Before sending it:
+
+- scans for the exact target address and verifies advertising product ID `0x00C2`;
+- connects only to service `FFFF`, write `FF01`, notify `FF02`;
+- sends one read-only state query and requires product `0x00C2`, 400 LEDs and power on;
+- sends one `E0 02` effect command and waits for state mode `0x67`, effect ID 10 and speed 50.
+
+The probe aborts rather than powering on an off matrix. It sends no power or color commands, does not call `EA 01–04`, does not write to flash or `FE00/FF11`, and does not retry. Brightness is not available in the state response, so visual confirmation is still required. Do not run the physical command until the user explicitly approves this exact test.
