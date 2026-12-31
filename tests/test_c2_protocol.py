@@ -6,6 +6,8 @@ from tools.c2_protocol import (
     GRID,
     UploadAck,
     build_upload,
+    build_effect_packet,
+    effect_payload,
     frame_blob,
     image_to_frame,
     lz4_compress,
@@ -59,6 +61,34 @@ class C2Lz4Tests(unittest.TestCase):
         raw = bytes(range(256)) * 3 + bytes(32)
         compressed = lz4_compress(raw)
         self.assertEqual(lz4_decompress(compressed, len(raw)), raw)
+
+
+class C2EffectTests(unittest.TestCase):
+    def test_effect_payload_vector(self) -> None:
+        self.assertEqual(
+            effect_payload(10, speed=80, brightness=100),
+            bytes.fromhex("e0 02 00 0a 50 64"),
+        )
+        self.assertEqual(
+            effect_payload(1, speed=0, brightness=0, preview=True),
+            bytes.fromhex("e0 02 01 01 00 00"),
+        )
+
+    def test_effect_transport_vector(self) -> None:
+        packets = build_effect_packet(10, sequence=1, speed=80, brightness=100)
+        self.assertEqual(
+            packets,
+            [bytes.fromhex("00 01 80 00 00 06 07 0a e0 02 00 0a 50 64")],
+        )
+
+    def test_effect_builder_rejects_undocumented_ids_and_ranges(self) -> None:
+        for effect_id in (0, 18, 255):
+            with self.subTest(effect_id=effect_id), self.assertRaises(ValueError):
+                effect_payload(effect_id)
+        with self.assertRaises(ValueError):
+            effect_payload(1, speed=101)
+        with self.assertRaises(ValueError):
+            effect_payload(1, brightness=-1)
 
 
 class C2UploadTests(unittest.TestCase):
