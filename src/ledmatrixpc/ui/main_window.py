@@ -23,7 +23,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("LEDMatrixPC")
         self.resize(960, 760)
-        self.device = C2Device(self._state_changed)
+        self.device = C2Device(self._state_changed, self._connection_lost)
         self.scheduler = EffectScheduler(
             self._apply_cycle_effect,
             self._cycle_step_changed,
@@ -214,6 +214,17 @@ class MainWindow(QMainWindow):
         self.connect_button.setEnabled(True)
         self.status_label.setText("Отключено")
         self.active_label.setText("Активный эффект: неизвестен")
+
+    def _connection_lost(self) -> None:
+        asyncio.create_task(self._handle_connection_lost())
+
+    async def _handle_connection_lost(self) -> None:
+        await self.scheduler.stop()
+        self._update_cycle_controls(False)
+        self.apply_button.setEnabled(False)
+        self.disconnect_button.setEnabled(False)
+        self.connect_button.setEnabled(True)
+        self.status_label.setText("BLE-соединение потеряно; цикл остановлен.")
 
     def _state_changed(self, state: DeviceState) -> None:
         if state.mode == 0x67 and state.effect_id is not None:
