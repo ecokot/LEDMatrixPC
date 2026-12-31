@@ -12,6 +12,7 @@ ApplyEffect = Callable[[int], Awaitable[None]]
 StatusCallback = Callable[[int, int, int, int], None]
 ErrorCallback = Callable[[Exception], None]
 FinishedCallback = Callable[[], None]
+CompletedCallback = Callable[[], None]
 
 
 class EffectScheduler:
@@ -21,11 +22,13 @@ class EffectScheduler:
         on_step: StatusCallback | None = None,
         on_error: ErrorCallback | None = None,
         on_finished: FinishedCallback | None = None,
+        on_completed: CompletedCallback | None = None,
     ) -> None:
         self._apply_effect = apply_effect
         self._on_step = on_step
         self._on_error = on_error
         self._on_finished = on_finished
+        self._on_completed = on_completed
         self._task: asyncio.Task[None] | None = None
         self._pause_event = asyncio.Event()
         self._resume_event = asyncio.Event()
@@ -67,6 +70,8 @@ class EffectScheduler:
                         else:
                             remaining = max(0.0, remaining - (asyncio.get_running_loop().time() - started))
                 if not repeat:
+                    if self._on_completed:
+                        self._on_completed()
                     return
         except asyncio.CancelledError:
             raise
