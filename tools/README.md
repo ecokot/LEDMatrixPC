@@ -14,21 +14,23 @@
 ## Требования
 
 - Windows 10/11 с включённым Bluetooth.
-- Python 3.10+.
-- Пакет Bleak.
+- [uv](https://docs.astral.sh/uv/).
+- Python 3.13+ (версия, заданная в `pyproject.toml`).
 
-Установить зависимость:
+В корне репозитория выполни:
 
 ```powershell
-py -m pip install --upgrade bleak
+uv sync
 ```
+
+Команда создаст окружение проекта и установит зависимости из `uv.lock`.
 
 ## Шаг 1 — только сканирование
 
 В корне репозитория:
 
 ```powershell
-py .\tools\ble_inspect.py --any
+uv run python .\tools\ble_inspect.py --any
 ```
 
 Найди в выводе устройство матрицы. Сохрани его адрес и имя.
@@ -38,19 +40,19 @@ py .\tools\ble_inspect.py --any
 Если обнаруженный адрес совпадает с известным адресом, можно выполнить:
 
 ```powershell
-py .\tools\ble_inspect.py
+uv run python .\tools\ble_inspect.py
 ```
 
 Если Windows показывает другой адрес, передай фактический адрес:
 
 ```powershell
-py .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА"
+uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА"
 ```
 
 Скрипт перечислит GATT и будет слушать уведомления 8 секунд. Для более долгого ожидания:
 
 ```powershell
-py .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20
+uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20
 ```
 
 ## Что прислать для анализа
@@ -58,8 +60,8 @@ py .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seco
 Полный вывод обеих команд (можно сохранить через PowerShell):
 
 ```powershell
-py .\tools\ble_inspect.py --any 2>&1 | Tee-Object .\ble-scan.txt
-py .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20 2>&1 | Tee-Object .\ble-gatt.txt
+uv run python .\tools\ble_inspect.py --any 2>&1 | Tee-Object .\ble-scan.txt
+uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20 2>&1 | Tee-Object .\ble-gatt.txt
 ```
 
 Перед отправкой можно скрыть адрес устройства, если не хочется публиковать его в чате. Не публикуй эти диагностические файлы в открытом репозитории.
