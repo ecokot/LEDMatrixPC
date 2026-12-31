@@ -335,7 +335,7 @@ async def run_cycle(seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
 
         await client.start_notify(notify_characteristic, on_notification)
         try:
-            query = segment_payload(b"\\xEA\\x81\\x8A\\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
+            query = segment_payload(b"\xEA\x81\x8A\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
             emit("read_only_state_query", packet=query.hex(" "), writes_state=False)
             await client.write_gatt_char(write_characteristic, query, response=False)
             initial_state = await wait_for_state(notifications, timeout=6.0)
@@ -409,11 +409,11 @@ async def main() -> int:
 
     if args.cycle_effects:
         print(
-            "\\nThis test changes the visible effect on the exact C2 matrix.\\n"
-            f"It sends effects 1-17 once each, holding each for {args.seconds_per_effect} seconds.\\n"
-            "It sends no power/color commands and does not write frames to flash.\\n"
-            "It uses only FFFF/FF01 and FFFF/FF02.\\n"
-            "If interrupted or if a check fails, the last accepted effect remains active.\\n"
+            "\nThis test changes the visible effect on the exact C2 matrix.\\n"
+            f"It sends effects 1-17 once each, holding each for {args.seconds_per_effect} seconds.\n"
+            "It sends no power/color commands and does not write frames to flash.\n"
+            "It uses only FFFF/FF01 and FFFF/FF02.\n"
+            "If interrupted or if a check fails, the last accepted effect remains active.\n"
         )
         expected_confirmation = cycle_confirmation_phrase(args.seconds_per_effect)
         confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
