@@ -385,6 +385,8 @@ class MainWindow(QMainWindow):
         self.resume_cycle_button.setEnabled(False)
         self.stop_cycle_button.setEnabled(running)
         self.repeat_check.setEnabled(not running)
+        self.speed_slider.setEnabled(not running)
+        self.brightness_slider.setEnabled(not running)
         self.cycle_table.setEnabled(not running)
         for button in (
             self.add_effect_button, self.remove_effect_button, self.up_button,
