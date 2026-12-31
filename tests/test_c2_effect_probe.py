@@ -3,8 +3,8 @@ from __future__ import annotations
 import unittest
 
 from tools.c2_effect_probe import (
-    confirmation_phrase,
     cycle_confirmation_phrase,
+    confirmation_phrase,
     parse_args,
     parse_state,
 )
