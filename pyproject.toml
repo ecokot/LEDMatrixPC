@@ -26,3 +26,4 @@ packages = ["src/ledmatrixpc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
