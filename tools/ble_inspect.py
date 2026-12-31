@@ -51,7 +51,7 @@ def build_transport_packet(payload: bytes, sequence: int = 1, cmd_id: int = 0x0A
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Scan and inspect the Surplife BLE device without writing to it."
+        description="Scan and inspect the Surplife BLE device; state queries are opt-in."
     )
     parser.add_argument(
         "--address",
