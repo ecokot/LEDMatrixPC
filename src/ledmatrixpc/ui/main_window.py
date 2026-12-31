@@ -340,7 +340,7 @@ class MainWindow(QMainWindow):
 
     def _cycle_finished(self) -> None:
         self._update_cycle_controls(False)
-        if self.cycle_status.text() == "Цикл запущен":
+        if not self.repeat_check.isChecked() and self.cycle_status.text().startswith("Проход "):
             self.cycle_status.setText("Цикл завершён")
 
     @asyncSlot()
