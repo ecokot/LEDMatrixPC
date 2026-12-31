@@ -217,6 +217,7 @@ async def run_probe(address: str, ack_timeout: float) -> int:
         name=device.name or advertisement.local_name,
         service_uuid=product[0],
         product_id=f"0x{product[1]:04X}",
+        service_data=advertisement.service_data,
     )
 
     notifications: asyncio.Queue[bytes] = asyncio.Queue()
@@ -352,7 +353,7 @@ async def run_probe(address: str, ack_timeout: float) -> int:
             # The upload is now stored in flash. This command holds frame 1.
             sequence = (sequence + 1) & 0xFF
             play = segment_payload(
-                play_payload(mode=2, speed=50, brightness=100),
+                play_payload(mode=2, speed=50, brightness=50),
                 sequence,
                 max_len=DEFAULT_MAX_LEN,
             )[0]
@@ -378,6 +379,9 @@ async def run_probe(address: str, ack_timeout: float) -> int:
 
 async def main() -> int:
     args = parse_args()
+    if args.ack_timeout <= 0:
+        emit("refused", reason="ack_timeout_must_be_positive", writes_performed=False)
+        return 13
     if args.dry_run:
         return dry_run()
     if not args.allow_flash_write or not args.play_test_pattern:
