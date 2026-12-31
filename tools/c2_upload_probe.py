@@ -192,7 +192,8 @@ def dry_run() -> int:
         expected_transport_max_len=DEFAULT_MAX_LEN,
         content_fragment_count=len(content_fragments),
         content_fragment_lengths=[len(fragment) for fragment in content_fragments],
-        play_payload=play_payload().hex(" "),
+        play_payload=play_payload(mode=2, speed=50, brightness=50).hex(" "),
+        test_pattern="multicolour mosaic; red/green/blue/white corner markers; yellow centre",
         note="No BLE scan, connection or write was performed.",
     )
     return 0
