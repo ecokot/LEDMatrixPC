@@ -62,13 +62,19 @@ def advertised_product(advertisement_data: object) -> int | None:
 class C2Device:
     """One BLE connection; no flash/frame upload methods are exposed here."""
 
-    def __init__(self, on_state: Callable[[DeviceState], None] | None = None) -> None:
+    def __init__(
+        self,
+        on_state: Callable[[DeviceState], None] | None = None,
+        on_disconnect: Callable[[], None] | None = None,
+    ) -> None:
         self._client: BleakClient | None = None
         self._write_characteristic = None
         self._notify_characteristic = None
         self._notifications: asyncio.Queue[bytes] = asyncio.Queue()
         self._sequence = 0
         self._on_state = on_state
+        self._on_disconnect_callback = on_disconnect
+        self._intentional_disconnect = False
         self.state: DeviceState | None = None
         self.device: BLEDevice | None = None
 
@@ -129,6 +135,8 @@ class C2Device:
         self._client = None
         self._write_characteristic = None
         self._notify_characteristic = None
+        if not self._intentional_disconnect and self._on_disconnect_callback:
+            self._on_disconnect_callback()
 
     def _notification_received(self, _sender: object, data: bytearray) -> None:
         packet = bytes(data)
@@ -196,6 +204,7 @@ class C2Device:
     async def disconnect(self) -> None:
         client = self._client
         notify_char = self._notify_characteristic
+        self._intentional_disconnect = True
         self._client = None
         self._write_characteristic = None
         self._notify_characteristic = None
@@ -207,3 +216,4 @@ class C2Device:
                 except Exception:
                     pass
             await client.disconnect()
+        self._intentional_disconnect = False
