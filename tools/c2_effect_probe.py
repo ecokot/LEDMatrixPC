@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from bleak import BleakClient, BleakScanner
@@ -30,6 +30,7 @@ TARGET_ADDRESS = "08:65:F0:1B:08:C3"
 TARGET_NAME = "IOTBT8C3"
 PRODUCT_ID = 0x00C2
 EXPECTED_LED_COUNT = 400
+EXPECTED_LED_VERSION = 6
 DEFAULT_EFFECT_ID = 10
 DEFAULT_CYCLE_SECONDS = 30
 EFFECT_SPEED = 50
@@ -51,7 +52,7 @@ def emit(event: str, **fields: Any) -> None:
     print(
         json.dumps(
             {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "event": event,
                 **fields,
             },
@@ -226,7 +227,11 @@ async def run_probe(effect_id: int = DEFAULT_EFFECT_ID) -> int:
             emit("read_only_state_query", packet=query.hex(" "), writes_state=False)
             await client.write_gatt_char(write_characteristic, query, response=False)
             state = await wait_for_state(notifications, timeout=6.0)
-            if state["led_count"] != EXPECTED_LED_COUNT or state["power"] != 0x23:
+            if (
+                state["led_count"] != EXPECTED_LED_COUNT
+                or state["led_version"] != EXPECTED_LED_VERSION
+                or state["power"] != 0x23
+            ):
                 emit(
                     "refused",
                     reason="state_must_confirm_powered_on_400_LED_C2",
@@ -339,7 +344,11 @@ async def run_cycle(seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
             emit("read_only_state_query", packet=query.hex(" "), writes_state=False)
             await client.write_gatt_char(write_characteristic, query, response=False)
             initial_state = await wait_for_state(notifications, timeout=6.0)
-            if initial_state["led_count"] != EXPECTED_LED_COUNT or initial_state["power"] != 0x23:
+            if (
+                initial_state["led_count"] != EXPECTED_LED_COUNT
+                or initial_state["led_version"] != EXPECTED_LED_VERSION
+                or initial_state["power"] != 0x23
+            ):
                 emit("refused", reason="state_must_confirm_powered_on_400_LED_C2", state=initial_state, effect_commands_sent=0)
                 return 8
 
@@ -452,7 +461,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         emit("interrupted", note="No automatic retry is attempted.")
         raise SystemExit(130)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — CLI boundary logs unexpected failures.
         emit(
             "fatal_error",
             error_type=type(exc).__name__,
