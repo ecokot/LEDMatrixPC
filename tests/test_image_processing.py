@@ -1,5 +1,6 @@
-from PySide6.QtGui import QColor, QImage
 import pytest
+
+from PySide6.QtGui import QColor, QImage
 
 from ledmatrixpc.media.images import GRID_SIZE, render_image
 
