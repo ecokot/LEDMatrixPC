@@ -119,4 +119,4 @@ The physical test is intentionally gated by both `--allow-flash-write` and
 - then sends `E2 09` mode 2 to hold the test frame at 50% brightness;
 - never writes to `FE00/FF11`.
 
-**Important:** this physical test replaces the animation stored in device flash. The previous flash contents cannot be backed up or restored by the probe. Do not run it until the user has explicitly approved this one-frame flash-write test. The probe has not been run on the user's device.
+**Important:** this physical test replaces the animation stored in device flash. The previous flash contents cannot be backed up or restored by the probe. Do not run it until the user has explicitly approved this one-frame flash-write test. Physical validation on the user's exact C2 device succeeded on 2026-12-31: EA 01, EA 02, EA 03 (frame 1), and EA 04 all received status-0 ACKs; E2 09 playback was confirmed by state response (mode 0x74, play_mode 2, 400 LEDs). The user visually confirmed the multicolour test pattern. The previous flash animation was overwritten and was not backed up. This remains an experimental one-frame probe, not the production transport.
