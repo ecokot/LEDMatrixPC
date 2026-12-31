@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.c2_effect_probe import parse_state
+from tools.c2_effect_probe import confirmation_phrase, parse_args, parse_state
 
 
 STATE = bytes.fromhex(
@@ -33,6 +33,16 @@ class C2EffectProbeStateTests(unittest.TestCase):
         self.assertIsNone(parse_state(b"\x00\x01\x02"))
         self.assertIsNone(parse_state(bytes.fromhex("ea 81 01 00 c2")))
 
+
+    def test_effect_id_argument_is_limited_to_documented_range(self) -> None:
+        self.assertEqual(parse_args(["--effect-id", "1"]).effect_id, 1)
+        self.assertEqual(parse_args(["--effect-id", "17"]).effect_id, 17)
+        with self.assertRaises(SystemExit):
+            parse_args(["--effect-id", "18"])
+
+    def test_confirmation_phrase_is_bound_to_selected_effect(self) -> None:
+        self.assertEqual(confirmation_phrase(1), "RUN C2 EFFECT 1")
+        self.assertEqual(confirmation_phrase(10), "RUN C2 EFFECT 10")
 
 if __name__ == "__main__":
     unittest.main()
