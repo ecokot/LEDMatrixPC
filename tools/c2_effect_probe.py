@@ -84,6 +84,14 @@ def parse_state(packet: bytes) -> dict[str, int] | None:
     }
 
 
+def effect_matches_state(state: dict[str, int], effect_id: int) -> bool:
+    return (
+        state["mode"] == 0x67
+        and state["effect_id"] == effect_id
+        and state["speed"] == EFFECT_SPEED
+    )
+
+
 def advertised_product(advertisement: Any) -> tuple[str, int] | None:
     for service_uuid, data in advertisement.service_data.items():
         uuid = str(service_uuid).lower()
@@ -352,27 +360,57 @@ async def run_cycle(seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
                 emit("refused", reason="state_must_confirm_powered_on_400_LED_C2", state=initial_state, effect_commands_sent=0)
                 return 8
 
+            current_state = initial_state
             for effect_id in range(MIN_EFFECT_ID, MAX_EFFECT_ID + 1):
-                while not notifications.empty():
-                    notifications.get_nowait()
-                packet = build_effect_packet(
-                    effect_id,
-                    sequence=effect_id + 1,
-                    speed=EFFECT_SPEED,
-                    brightness=EFFECT_BRIGHTNESS,
-                    max_len=DEFAULT_MAX_LEN,
-                )[0]
                 started = asyncio.get_running_loop().time()
-                emit("cycle_effect_sending", effect_id=effect_id, packet=packet.hex(" "), speed=EFFECT_SPEED, brightness=EFFECT_BRIGHTNESS, hold_seconds=seconds_per_effect, retry=False, flash_write=False)
-                await client.write_gatt_char(write_characteristic, packet, response=False)
-                state = await wait_for_state(
-                    notifications,
-                    timeout=6.0,
-                    expected_mode=0x67,
-                    expected_effect=effect_id,
-                    expected_speed=EFFECT_SPEED,
-                )
-                emit("cycle_effect_confirmed", effect_id=effect_id, state=state)
+                if effect_matches_state(current_state, effect_id):
+                    state = current_state
+                    emit(
+                        "cycle_effect_already_active",
+                        effect_id=effect_id,
+                        state=state,
+                        command_sent=False,
+                    )
+                else:
+                    while not notifications.empty():
+                        notifications.get_nowait()
+                    packet = build_effect_packet(
+                        effect_id,
+                        sequence=effect_id + 1,
+                        speed=EFFECT_SPEED,
+                        brightness=EFFECT_BRIGHTNESS,
+                        max_len=DEFAULT_MAX_LEN,
+                    )[0]
+                    emit("cycle_effect_sending", effect_id=effect_id, packet=packet.hex(" "), speed=EFFECT_SPEED, brightness=EFFECT_BRIGHTNESS, hold_seconds=seconds_per_effect, retry=False, flash_write=False)
+                    await client.write_gatt_char(write_characteristic, packet, response=False)
+                    try:
+                        state = await wait_for_state(
+                            notifications,
+                            timeout=6.0,
+                            expected_mode=0x67,
+                            expected_effect=effect_id,
+                            expected_speed=EFFECT_SPEED,
+                        )
+                    except TimeoutError:
+                        # Do not resend a state-changing command. Query current state once.
+                        while not notifications.empty():
+                            notifications.get_nowait()
+                        emit(
+                            "cycle_effect_confirmation_timeout",
+                            effect_id=effect_id,
+                            recovery="read_only_state_query",
+                            state_changing_retry=False,
+                        )
+                        await client.write_gatt_char(write_characteristic, query, response=False)
+                        state = await wait_for_state(
+                            notifications,
+                            timeout=6.0,
+                            expected_mode=0x67,
+                            expected_effect=effect_id,
+                            expected_speed=EFFECT_SPEED,
+                        )
+                    emit("cycle_effect_confirmed", effect_id=effect_id, state=state)
+                current_state = state
                 remaining = seconds_per_effect - (asyncio.get_running_loop().time() - started)
                 if remaining > 0:
                     await asyncio.sleep(remaining)
