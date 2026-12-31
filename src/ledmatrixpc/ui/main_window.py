@@ -16,6 +16,7 @@ from ledmatrixpc.device.c2 import C2Device, DeviceState
 from ledmatrixpc.effects.catalog import EFFECTS, EFFECT_BY_ID
 from ledmatrixpc.effects.scheduler import EffectScheduler
 from ledmatrixpc.effects.sequences import SequenceItem, decode_sequences, encode_sequences, validate_sequence
+from ledmatrixpc.ui.image_tab import StaticImageTab
 
 
 class MainWindow(QMainWindow):
@@ -53,6 +54,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(connection)
 
         self.tabs = QTabWidget()
+        self.image_tab = StaticImageTab(self.device)
         effects_tab = QWidget()
         tab_layout = QVBoxLayout(effects_tab)
         tab_layout.addWidget(QLabel("Встроенные эффекты контроллера C2"))
@@ -132,6 +134,7 @@ class MainWindow(QMainWindow):
         self.cycle_status = QLabel("Цикл не запущен")
         tab_layout.addWidget(self.cycle_status)
         self.tabs.addTab(effects_tab, "Эффекты")
+        self.tabs.addTab(self.image_tab, "Изображение")
         layout.addWidget(self.tabs)
         self.status_label = QLabel("Не подключено")
         layout.addWidget(self.status_label)
@@ -201,6 +204,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText(f"Подключено: C2 / LED v{state.led_version} / {state.led_count} LED")
             self.apply_button.setEnabled(True)
             self.disconnect_button.setEnabled(True)
+            self.image_tab.set_connected(True)
             self._update_cycle_controls(False)
         except Exception as exc:
             await self.device.disconnect()
@@ -215,6 +219,7 @@ class MainWindow(QMainWindow):
         self._update_cycle_controls(False)
         self.apply_button.setEnabled(False)
         self.disconnect_button.setEnabled(False)
+        self.image_tab.set_connected(False)
         self.connect_button.setEnabled(True)
         self.status_label.setText("Отключено")
         self.active_label.setText("Активный эффект: неизвестен")
@@ -227,6 +232,7 @@ class MainWindow(QMainWindow):
         self._update_cycle_controls(False)
         self.apply_button.setEnabled(False)
         self.disconnect_button.setEnabled(False)
+        self.image_tab.set_connected(False)
         self.connect_button.setEnabled(True)
         self.status_label.setText("BLE-соединение потеряно; цикл остановлен.")
 

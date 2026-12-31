@@ -24,6 +24,9 @@ LEDMatrixPC/
 │       ├── device/
 │       │   ├── __init__.py
 │       │   └── c2.py
+│       ├── media/
+│       │   ├── __init__.py
+│       │   └── images.py
 │       ├── effects/
 │       │   ├── __init__.py
 │       │   ├── catalog.py
@@ -33,9 +36,12 @@ LEDMatrixPC/
 │       │   ├── __init__.py
 │       │   └── c2.py
 │       └── ui/
-│           └── main_window.py
+│           ├── main_window.py
+│           └── image_tab.py
 ├── tests/
 │   ├── test_c2_device_state.py
+│   ├── test_image_processing.py
+│   ├── test_c2_upload_guard.py
 │   ├── test_effect_scheduler.py
 │   └── test_effect_sequences.py
 └── tools/
@@ -44,12 +50,13 @@ LEDMatrixPC/
 ## Назначение основных частей
 
 - `src/ledmatrixpc/app` — точка входа приложения и запуск Qt/asyncio event loop.
-- `src/ledmatrixpc/ui` — PySide6 GUI.
-- `src/ledmatrixpc/device` — BLE-подключение, проверка профиля C2 и команды эффектов.
+- `src/ledmatrixpc/ui` — PySide6 GUI и вкладка статичных изображений.
+- `src/ledmatrixpc/device` — BLE-подключение, проверка профиля C2, команды эффектов и ACK-driven однокадровая загрузка.
+- `src/ledmatrixpc/media` — подготовка статичных изображений в сетку 20×20.
 - `src/ledmatrixpc/effects` — каталог встроенных эффектов, пользовательские последовательности и планировщик.
 - `src/ledmatrixpc/protocol` — общие builders/parsers протокола C2.
 - `tests` — автоматические тесты состояния устройства, последовательностей и планировщика.
 - `tools` — диагностические инструменты; `c2_protocol.py` оставлен совместимым фасадом к общему protocol package.
 - `docs/stage-01/report` — отчёты пользовательской проверки этапа.
 
-Редакторы изображений, GIF и бегущей строки, а также соответствующие media/animation/text модули пока не реализованы.
+GIF и бегущая строка пока не реализованы.

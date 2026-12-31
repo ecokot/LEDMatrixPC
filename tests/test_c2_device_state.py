@@ -1,18 +1,36 @@
 from ledmatrixpc.device.c2 import parse_state
 
 
+def _state_packet(mode: int, play_mode: int, speed: int = 50) -> bytes:
+    body = (
+        bytes.fromhex("EA 81 01 00 C2 06 23")
+        + bytes((mode, play_mode, speed))
+        + bytes(7)
+        + bytes.fromhex("01 90")
+    )
+    return bytes.fromhex("00 01 80 00 00 06 14 0A") + body
+
+
 def test_parse_wrapped_effect_state() -> None:
-    body = bytes.fromhex("EA 81 01 00 C2 06 23 67 0A 32") + bytes(7) + bytes.fromhex("01 90")
-    packet = bytes.fromhex("00 01 80 00 00 06 14 0A") + body
-    state = parse_state(packet)
+    state = parse_state(_state_packet(0x67, 10))
     assert state is not None
     assert state.product_id == 0xC2
     assert state.led_version == 6
     assert state.mode == 0x67
+    assert state.play_mode == 10
     assert state.effect_id == 10
     assert state.speed == 50
     assert state.led_count == 400
 
 
+def test_parse_wrapped_uploaded_frame_playback_state() -> None:
+    state = parse_state(_state_packet(0x74, 2))
+    assert state is not None
+    assert state.mode == 0x74
+    assert state.play_mode == 2
+    assert state.effect_id is None
+    assert state.speed == 50
+
+
 def test_unrelated_notification_is_ignored() -> None:
-    assert parse_state(b"\x01\x02\x03") is None
+    assert parse_state(bytes((1, 2, 3))) is None

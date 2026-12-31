@@ -9,7 +9,9 @@ from typing import Callable
 from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
 
-from ledmatrixpc.protocol.c2 import build_effect_packet, segment_payload
+from ledmatrixpc.protocol.c2 import (
+    UploadAck, build_effect_packet, build_upload, parse_upload_ack, play_payload, segment_payload,
+)
 
 SERVICE_UUID = "0000ffff-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
@@ -28,8 +30,9 @@ class DeviceState:
     led_version: int
     power: int
     mode: int
+    play_mode: int
     effect_id: int | None
-    speed: int | None
+    speed: int
     led_count: int
 
 
@@ -45,8 +48,9 @@ def parse_state(packet: bytes) -> DeviceState | None:
         led_version=body[5],
         power=body[6],
         mode=mode,
+        play_mode=body[8],
         effect_id=body[8] if mode == 0x67 else None,
-        speed=body[9] if mode == 0x67 else None,
+        speed=body[9],
         led_count=int.from_bytes(body[17:19], "big"),
     )
 
@@ -60,7 +64,7 @@ def advertised_product(advertisement_data: object) -> int | None:
 
 
 class C2Device:
-    """One BLE connection; no flash/frame upload methods are exposed here."""
+    """One BLE connection with guarded, ACK-driven one-frame flash upload."""
 
     def __init__(
         self,
@@ -117,7 +121,11 @@ class C2Device:
         if write_char is None or notify_char is None:
             await self.disconnect()
             raise RuntimeError("Не найдены характеристики FF01/FF02.")
-        if "write-without-response" not in write_char.properties or "notify" not in notify_char.properties:
+        if (
+            "write-without-response" not in write_char.properties
+            or "write" not in write_char.properties
+            or "notify" not in notify_char.properties
+        ):
             await self.disconnect()
             raise RuntimeError("Характеристики FF01/FF02 не поддерживают нужные операции.")
         self._write_characteristic = write_char
@@ -202,6 +210,141 @@ class C2Device:
                 f"Получено: mode=0x{state.mode:02X}, effect={state.effect_id}, speed={state.speed}."
             )
         return state
+
+
+
+    async def _wait_upload_ack(
+        self,
+        *,
+        expected_step: int,
+        expected_frame: int | None,
+        timeout: float = 6.0,
+    ) -> UploadAck:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while True:
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                label = f"EA {expected_step:02X}"
+                if expected_frame is not None:
+                    label += f" кадр {expected_frame}"
+                raise TimeoutError(f"Нет ACK для {label}; повторная отправка запрещена.")
+            packet = await asyncio.wait_for(self._notifications.get(), remaining)
+            ack = parse_upload_ack(packet)
+            if ack is None or ack.step != expected_step:
+                continue
+            if expected_frame is not None and ack.frame_index != expected_frame:
+                raise RuntimeError(
+                    "Контроллер подтвердил другой индекс кадра: "
+                    f"ожидался {expected_frame}, получен {ack.frame_index}."
+                )
+            if ack.status != 0:
+                raise RuntimeError(
+                    f"Контроллер отклонил EA {ack.step:02X}: status=0x{ack.status:02X}."
+                )
+            return ack
+
+    def _check_upload_transport(self) -> None:
+        if not self.is_connected or self._client is None or self._write_characteristic is None:
+            raise RuntimeError("BLE-соединение отсутствует.")
+        if "write" not in self._write_characteristic.properties:
+            raise RuntimeError("FF01 не поддерживает write-with-response для фрагментов.")
+        mtu_size = getattr(self._client, "mtu_size", None)
+        if not isinstance(mtu_size, int) or mtu_size < 185:
+            raise RuntimeError(
+                f"MTU={mtu_size!r}; для проверенного транспорта требуется не менее 185."
+            )
+        write_limit = getattr(
+            self._write_characteristic, "max_write_without_response_size", None
+        )
+        if not isinstance(write_limit, int) or write_limit < 40:
+            raise RuntimeError(
+                "Размер BLE write-without-response недостаточен: "
+                f"{write_limit!r}, требуется не менее 40."
+            )
+
+    async def upload_static_frame(
+        self,
+        frame: list[tuple[int, int, int]],
+        *,
+        speed: int = 50,
+        brightness: int = 50,
+        on_progress: Callable[[str], None] | None = None,
+    ) -> DeviceState:
+        """Overwrite C2 flash with one frame, wait for every ACK, then play it."""
+        if len(frame) != EXPECTED_LED_COUNT:
+            raise ValueError(f"Ожидается ровно {EXPECTED_LED_COUNT} пикселей.")
+        if not 0 <= speed <= 100 or not 0 <= brightness <= 100:
+            raise ValueError("Скорость и яркость должны быть в диапазоне 0–100.")
+        self._check_upload_transport()
+        if on_progress:
+            on_progress("Проверка текущего состояния контроллера…")
+        state = await self.query_state()
+        if (state.product_id, state.led_version, state.led_count) != (
+            PRODUCT_ID, EXPECTED_LED_VERSION, EXPECTED_LED_COUNT
+        ):
+            raise RuntimeError(
+                "Профиль контроллера не совпадает с C2 / LED version 6 / 400 LED."
+            )
+        if state.power != 0x23:
+            raise RuntimeError(
+                "Контроллер не находится в подтверждённом состоянии питания "
+                f"0x23 (получено 0x{state.power:02X})."
+            )
+
+        for step in build_upload([frame]):
+            if not self.is_connected:
+                raise RuntimeError(
+                    "BLE-соединение потеряно во время загрузки; передача остановлена."
+                )
+            while not self._notifications.empty():
+                self._notifications.get_nowait()
+            fragments = segment_payload(
+                step.payload, self._next_sequence(), max_len=DEFAULT_MAX_LEN
+            )
+            use_response = len(fragments) > 1
+            if on_progress:
+                on_progress(
+                    f"{step.name}: отправка {len(step.payload)} байт, "
+                    f"фрагментов: {len(fragments)}…"
+                )
+            for fragment in fragments:
+                if not self.is_connected:
+                    raise RuntimeError(
+                        "BLE-соединение потеряно; передача остановлена без повтора."
+                    )
+                await self._client.write_gatt_char(
+                    self._write_characteristic, fragment, response=use_response
+                )
+            expected_step = step.payload[1]
+            expected_frame = (
+                int.from_bytes(step.payload[2:4], "big")
+                if expected_step == 0x03 else None
+            )
+            await self._wait_upload_ack(
+                expected_step=expected_step, expected_frame=expected_frame
+            )
+            if on_progress:
+                on_progress(f"{step.name}: ACK получен.")
+
+        if not self.is_connected:
+            raise RuntimeError(
+                "Соединение потеряно после записи flash; "
+                "команда воспроизведения не отправлена."
+            )
+        if on_progress:
+            on_progress("Загрузка подтверждена. Запуск сохранённого кадра…")
+        play_packet = segment_payload(
+            play_payload(mode=2, speed=speed, brightness=brightness),
+            self._next_sequence(),
+            max_len=DEFAULT_MAX_LEN,
+        )[0]
+        await self._client.write_gatt_char(
+            self._write_characteristic, play_packet, response=False
+        )
+        return await self._wait_state(
+            timeout=6.0, expected_mode=0x74, expected_play_mode=2
+        )
 
     async def disconnect(self) -> None:
         client = self._client
