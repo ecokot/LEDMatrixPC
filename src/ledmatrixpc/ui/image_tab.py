@@ -33,6 +33,7 @@ class StaticImageTab(QWidget):
         self.pixels: list[tuple[int, int, int]] | None = None
         self.background = (0, 0, 0)
         self._uploading = False
+        self._effects_busy = False
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -96,7 +97,15 @@ class StaticImageTab(QWidget):
 
     def set_connected(self, connected: bool) -> None:
         self.upload_button.setEnabled(
-            connected and self.pixels is not None and not self._uploading
+            connected and self.pixels is not None
+            and not self._uploading and not self._effects_busy
+        )
+
+    def set_effects_busy(self, busy: bool) -> None:
+        self._effects_busy = busy
+        self.upload_button.setEnabled(
+            self.device.is_connected and self.pixels is not None
+            and not self._uploading and not self._effects_busy
         )
 
     def open_image(self) -> None:
@@ -161,6 +170,7 @@ class StaticImageTab(QWidget):
             )
             self.upload_button.setEnabled(
                 self.device.is_connected and not self._uploading
+                and not self._effects_busy
             )
         except Exception as exc:
             self.pixels = None
@@ -169,7 +179,10 @@ class StaticImageTab(QWidget):
 
     @asyncSlot()
     async def upload_image(self) -> None:
-        if self.pixels is None or not self.device.is_connected or self._uploading:
+        if (
+            self.pixels is None or not self.device.is_connected
+            or self._uploading or self._effects_busy
+        ):
             return
         answer = QMessageBox.warning(
             self,
@@ -225,6 +238,7 @@ class StaticImageTab(QWidget):
             self.background_button.setEnabled(True)
             self.upload_button.setEnabled(
                 self.device.is_connected and self.pixels is not None
+                and not self._effects_busy
             )
             if self.on_busy_changed:
                 self.on_busy_changed(False)

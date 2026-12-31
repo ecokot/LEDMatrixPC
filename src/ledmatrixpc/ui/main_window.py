@@ -410,6 +410,7 @@ class MainWindow(QMainWindow):
         ):
             button.setEnabled(not running)
         self.sequence_combo.setEnabled(not running)
+        self.image_tab.set_effects_busy(running)
 
     def _show_error(self, title: str, error: Exception) -> None:
         self.status_label.setText(f"Ошибка: {error}")
