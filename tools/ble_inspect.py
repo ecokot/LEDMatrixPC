@@ -1,8 +1,9 @@
 """Read-only BLE inspection utility for the LEDMatrixPC Stage 0 investigation.
 
 The utility scans for BLE devices, connects to the selected device, lists GATT
-services/characteristics and optionally listens for notifications. It does not
-write commands or change device settings.
+services/characteristics and listens for notifications. By default it does not
+write commands. The explicit --query-state option sends one documented state
+query; it does not change the light state.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from bleak import BleakClient, BleakScanner
 
 WRITE_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
 NOTIFY_UUID = "0000ff02-0000-1000-8000-00805f9b34fb"
-SERVICE_UUID = "0000f000-0000-1000-8000-00805f9b34fb"
+SERVICE_UUID = "0000ffff-0000-1000-8000-00805f9b34fb"
 DEFAULT_ADDRESS = "08:65:F0:1B:08:C3"
 
 
@@ -27,6 +28,25 @@ def emit(event: str, **fields: object) -> None:
         **fields,
     }
     print(json.dumps(record, ensure_ascii=False, default=str))
+
+
+def build_transport_packet(payload: bytes, sequence: int = 1, cmd_id: int = 0x0A) -> bytes:
+    """Wrap one short command in the documented BLE transport v0 header."""
+    if len(payload) > 254:
+        raise ValueError("Payload is too long for a single transport v0 packet.")
+    length = len(payload)
+    return bytes(
+        (
+            0x00,
+            sequence & 0xFF,
+            0x80,
+            0x00,
+            (length >> 8) & 0xFF,
+            length & 0xFF,
+            (length + 1) & 0xFF,
+            cmd_id & 0xFF,
+        )
+    ) + payload
 
 
 def parse_args() -> argparse.Namespace:
@@ -49,6 +69,14 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=8.0,
         help="Seconds to listen for notifications after subscribing (default: 8).",
+    )
+    parser.add_argument(
+        "--query-state",
+        action="store_true",
+        help=(
+            "Send one EA 81 8A 8B state query to ff01 after subscribing to "
+            "notifications. This does not change power, colour or effects."
+        ),
     )
     parser.add_argument(
         "--no-notify",
@@ -125,6 +153,7 @@ async def main() -> int:
         found_write = False
         found_notify = False
         notify_characteristics = []
+        write_characteristic = None
 
         for service in services:
             emit(
@@ -135,6 +164,8 @@ async def main() -> int:
             for characteristic in service.characteristics:
                 uuid = characteristic.uuid.lower()
                 found_write = found_write or uuid == WRITE_UUID
+                if uuid == WRITE_UUID:
+                    write_characteristic = characteristic
                 found_notify = found_notify or uuid == NOTIFY_UUID
                 if "notify" in characteristic.properties:
                     notify_characteristics.append(characteristic)
@@ -199,6 +230,26 @@ async def main() -> int:
                         "notification_subscription_started",
                         uuid=characteristic_uuid,
                     )
+
+            if args.query_state:
+                if write_characteristic is None:
+                    emit(
+                        "state_query_skipped",
+                        reason="expected_write_characteristic_not_found",
+                        uuid=WRITE_UUID,
+                    )
+                    return 3
+                query_payload = bytes.fromhex("EA 81 8A 8B")
+                packet = build_transport_packet(query_payload, sequence=1, cmd_id=0x0A)
+                emit(
+                    "state_query_sending",
+                    characteristic_uuid=WRITE_UUID,
+                    payload=query_payload.hex(" "),
+                    packet=packet.hex(" "),
+                    response=False,
+                )
+                await client.write_gatt_char(write_characteristic, packet, response=False)
+                emit("state_query_sent", characteristic_uuid=WRITE_UUID)
 
             if subscribed:
                 await asyncio.sleep(max(0.0, args.listen_seconds))
