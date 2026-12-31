@@ -120,3 +120,40 @@ The physical test is intentionally gated by both `--allow-flash-write` and
 - never writes to `FE00/FF11`.
 
 **Important:** this physical test replaces the animation stored in device flash. The previous flash contents cannot be backed up or restored by the probe. Do not run it until the user has explicitly approved this one-frame flash-write test. Physical validation on the user's exact C2 device succeeded on 2026-12-31: EA 01, EA 02, EA 03 (frame 1), and EA 04 all received status-0 ACKs; E2 09 playback was confirmed by state response (mode 0x74, play_mode 2, 400 LEDs). The user visually confirmed the multicolour test pattern. The previous flash animation was overwritten and was not backed up. This remains an experimental one-frame probe, not the production transport.
+
+
+## Experimental direct-effect C2 probe
+
+`tools/c2_effect_probe.py` controls the controller's built-in effects directly. It is separate from the flash-upload probe and does not import or call its upload functions.
+
+Offline preview of one effect (no BLE scan, connection or writes):
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --effect-id 1 --dry-run
+```
+
+The single-effect physical test requires `--allow-state-change` and an exact interactive phrase bound to the selected ID, for example `RUN C2 EFFECT 1`. The optional `--effect-id` accepts one ID from 1 through 17 (default 10).
+
+### Sequential cycle of all 17 effects
+
+Offline preview (no BLE I/O):
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --cycle-effects --seconds-per-effect 30 --dry-run
+```
+
+Physical cycle:
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --cycle-effects --seconds-per-effect 30 --allow-state-change
+```
+
+The exact confirmation phrase for this run is:
+
+```text
+RUN C2 EFFECT CYCLE 1-17 30S
+```
+
+The cycle sends each ID 1–17 exactly once, in ascending order, at speed 50 and brightness 50. The 30-second interval is measured from the start of one effect command to the start of the next, including the short state-confirmation wait. Total display time is approximately 8 minutes 30 seconds. Each command must receive a fresh state notification confirming mode `0x67`, the expected effect ID and speed 50 before the cycle continues. On timeout or mismatch the cycle stops immediately and does not retry.
+
+Before any effect command the probe scans for the exact target address and verifies advertising product ID `0x00C2`, then connects only to service `FFFF`, write `FF01`, notify `FF02`. It sends one read-only state query and requires product `0x00C2`, 400 LEDs and power on. The cycle never sends power/color commands, does not call `EA 01–04`, does not write to flash or `FE00/FF11`, and does not retry. Brightness is not available in the state response. If interrupted or if a check fails, the last accepted effect remains active; the probe does not restore the previous effect automatically.

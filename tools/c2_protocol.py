@@ -309,6 +309,52 @@ def parse_upload_ack(packet: bytes) -> UploadAck | None:
     return UploadAck(step, body[2])
 
 
+
+def effect_payload(
+    effect_id: int,
+    *,
+    speed: int = 50,
+    brightness: int = 100,
+    preview: bool = False,
+) -> bytes:
+    """Build the C2 built-in effect payload E0 02 <preview> <id> <speed> <brightness>.
+
+    The C2-specific reference lists IDs 1..17; only IDs 1 and 10 were hardware-verified
+    on a different IOTBT437 unit. This helper validates the documented range but does
+    not claim every ID works on every firmware revision.
+    """
+    _check_range("effect_id", effect_id, 1, 17)
+    _check_range("speed", speed, 0, 100)
+    _check_range("brightness", brightness, 0, 100)
+    return bytes((0xE0, 0x02, 0x01 if preview else 0x00, effect_id, speed, brightness))
+
+
+def build_effect_packet(
+    effect_id: int,
+    *,
+    sequence: int,
+    speed: int = 50,
+    brightness: int = 100,
+    preview: bool = False,
+    max_len: int = DEFAULT_MAX_LEN,
+) -> list[bytes]:
+    """Build the complete FF01 V0 transport packet(s) for one C2 built-in effect.
+
+    The command family is 0x0A. This is an offline builder: it performs no BLE I/O.
+    """
+    return segment_payload(
+        effect_payload(
+            effect_id,
+            speed=speed,
+            brightness=brightness,
+            preview=preview,
+        ),
+        sequence,
+        command_family=0x0A,
+        max_len=max_len,
+    )
+
+
 def play_payload(*, mode: int = 2, speed: int = 50, brightness: int = 100) -> bytes:
     _check_range("mode", mode, 0, 255)
     _check_range("speed", speed, 0, 100)
