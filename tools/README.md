@@ -95,7 +95,7 @@ The pure protocol helpers in `tools/c2_protocol.py` do not access Bluetooth or w
 uv run python -m unittest discover -s tests -v
 ```
 
-These tests cover the 20×20 HSV16 pixel vectors, column-major mapping, raw LZ4 golden vector, EA 01–04 payloads, V0 fragmentation and upload-ACK parsing. They are offline tests only; they do not prove compatibility with the user's exact hardware.
+These tests cover the 20×20 HSV16 pixel vectors, column-major mapping, raw LZ4 golden vector, EA 01–04 payloads, V0 fragmentation, upload-ACK parsing, the user's captured state frame, product-ID parsing and the probe's no-write/dry-run gates. They are offline tests only; they do not prove compatibility with the user's exact hardware.
 
 
 ## Experimental one-frame C2 upload probe
