@@ -33,6 +33,7 @@ class MainWindow(QMainWindow):
         self.sequences: dict[str, list[SequenceItem]] = {}
         self._allow_close = False
         self._build_ui()
+        self._update_cycle_controls(False)
         self._load_saved_sequences()
 
     def _build_ui(self) -> None:
@@ -199,6 +200,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText(f"Подключено: C2 / LED v{state.led_version} / {state.led_count} LED")
             self.apply_button.setEnabled(True)
             self.disconnect_button.setEnabled(True)
+            self._update_cycle_controls(False)
         except Exception as exc:
             await self.device.disconnect()
             self.status_label.setText("Подключение не выполнено")
