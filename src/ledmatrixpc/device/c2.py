@@ -90,6 +90,8 @@ class C2Device:
             name = device.name or advertisement.local_name or ""
             if name == "ISP-CF48F5":
                 continue
+            if name and name != TARGET_NAME:
+                continue
             if device.address.lower() == TARGET_ADDRESS.lower() and advertised_product(advertisement) == PRODUCT_ID:
                 devices.append(device)
         return devices
