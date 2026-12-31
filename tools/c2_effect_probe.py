@@ -179,8 +179,8 @@ async def run_probe() -> int:
         if not service_found or write_characteristic is None or notify_characteristic is None:
             emit("refused", reason="expected_FFFF_FF01_FF02_profile_not_found", writes_performed=False)
             return 5
-        if "write" not in write_characteristic.properties:
-            emit("refused", reason="FF01_write_request_not_supported", writes_performed=False)
+        if "write-without-response" not in write_characteristic.properties:
+            emit("refused", reason="FF01_write_without_response_not_supported", writes_performed=False)
             return 6
         if "notify" not in notify_characteristic.properties:
             emit("refused", reason="FF02_notifications_not_supported", writes_performed=False)
@@ -195,7 +195,7 @@ async def run_probe() -> int:
         try:
             query = segment_payload(b"\xEA\x81\x8A\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
             emit("read_only_state_query", packet=query.hex(" "), writes_state=False)
-            await client.write_gatt_char(write_characteristic, query, response=True)
+            await client.write_gatt_char(write_characteristic, query, response=False)
             state = await wait_for_state(notifications, timeout=6.0)
             if state["led_count"] != EXPECTED_LED_COUNT or state["power"] != 0x23:
                 emit(
@@ -226,7 +226,7 @@ async def run_probe() -> int:
                 flash_write=False,
                 retry=False,
             )
-            await client.write_gatt_char(write_characteristic, effect, response=True)
+            await client.write_gatt_char(write_characteristic, effect, response=False)
             confirmed = await wait_for_state(
                 notifications,
                 timeout=6.0,
