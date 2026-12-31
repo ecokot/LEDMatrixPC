@@ -24,7 +24,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("LEDMatrixPC")
         self.resize(960, 760)
         self.device = C2Device(self._state_changed)
-        self.scheduler = EffectScheduler(self._apply_cycle_effect, self._cycle_step_changed)
+        self.scheduler = EffectScheduler(
+            self._apply_cycle_effect,
+            self._cycle_step_changed,
+            self._cycle_error,
+            self._cycle_finished,
+        )
         self.sequences: dict[str, list[SequenceItem]] = {}
         self._allow_close = False
         self._build_ui()
@@ -314,9 +319,18 @@ class MainWindow(QMainWindow):
         state = await self.device.apply_effect(effect_id, self.speed_slider.value(), self.brightness_slider.value())
         self._state_changed(state)
 
-    def _cycle_step_changed(self, pass_number: int, index: int, effect_id: int) -> None:
+    def _cycle_step_changed(self, pass_number: int, index: int, effect_id: int, remaining: int) -> None:
         effect = EFFECT_BY_ID[effect_id]
-        self.cycle_status.setText(f"Проход {pass_number}, пункт {index}: {effect.name}")
+        self.cycle_status.setText(f"Проход {pass_number}, пункт {index}: {effect.name} — осталось {remaining} сек.")
+
+    def _cycle_error(self, error: Exception) -> None:
+        self.status_label.setText(f"Цикл прерван: {error}")
+        QMessageBox.warning(self, "Цикл эффектов прерван", str(error))
+
+    def _cycle_finished(self) -> None:
+        self._update_cycle_controls(False)
+        if self.cycle_status.text() == "Цикл запущен":
+            self.cycle_status.setText("Цикл завершён")
 
     @asyncSlot()
     async def start_cycle(self) -> None:
