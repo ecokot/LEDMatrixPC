@@ -124,27 +124,36 @@ The physical test is intentionally gated by both `--allow-flash-write` and
 
 ## Experimental direct-effect C2 probe
 
-`tools/c2_effect_probe.py` prepares a single built-in effect test. It is separate from the flash-upload probe and does not import or call its upload functions.
+`tools/c2_effect_probe.py` controls the controller's built-in effects directly. It is separate from the flash-upload probe and does not import or call its upload functions.
 
-Offline packet preview (no BLE scan, connection or writes):
-
-```powershell
-uv run python .\\tools\\c2_effect_probe.py --dry-run
-```
-
-The physical test requires `--allow-state-change` and an exact interactive phrase bound to the selected ID, for example `RUN C2 EFFECT 1`. The optional `--effect-id` accepts one ID from 1 through 17 (default 10); it never iterates or scans IDs. It is deliberately fixed to the known target address and sends exactly one command for the selected effect, speed 50, brightness 50.
-
-Offline preview for effect 1:
+Offline preview of one effect (no BLE scan, connection or writes):
 
 ```powershell
 uv run python .\\tools\\c2_effect_probe.py --effect-id 1 --dry-run
 ```
 
-Before sending a physical command it:
+The single-effect physical test requires `--allow-state-change` and an exact interactive phrase bound to the selected ID, for example `RUN C2 EFFECT 1`. The optional `--effect-id` accepts one ID from 1 through 17 (default 10).
 
-- scans for the exact target address and verifies advertising product ID `0x00C2`;
-- connects only to service `FFFF`, write `FF01`, notify `FF02`;
-- sends one read-only state query and requires product `0x00C2`, 400 LEDs and power on;
-- sends one `E0 02` effect command and waits for state mode `0x67`, the selected effect ID and speed 50.
+### Sequential cycle of all 17 effects
 
-The probe aborts rather than powering on an off matrix. It sends no power or color commands, does not call `EA 01–04`, does not write to flash or `FE00/FF11`, and does not retry. Brightness is not available in the state response, so visual confirmation is still required. Do not run the physical command until the user explicitly approves this exact test.
+Offline preview (no BLE I/O):
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --cycle-effects --seconds-per-effect 30 --dry-run
+```
+
+Physical cycle:
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --cycle-effects --seconds-per-effect 30 --allow-state-change
+```
+
+The exact confirmation phrase for this run is:
+
+```text
+RUN C2 EFFECT CYCLE 1-17 30S
+```
+
+The cycle sends each ID 1–17 exactly once, in ascending order, at speed 50 and brightness 50. The 30-second interval is measured from the start of one effect command to the start of the next, including the short state-confirmation wait. Total display time is approximately 8 minutes 30 seconds. Each command must receive a fresh state notification confirming mode `0x67`, the expected effect ID and speed 50 before the cycle continues. On timeout or mismatch the cycle stops immediately and does not retry.
+
+Before any effect command the probe scans for the exact target address and verifies advertising product ID `0x00C2`, then connects only to service `FFFF`, write `FF01`, notify `FF02`. It sends one read-only state query and requires product `0x00C2`, 400 LEDs and power on. The cycle never sends power/color commands, does not call `EA 01–04`, does not write to flash or `FE00/FF11`, and does not retry. Brightness is not available in the state response. If interrupted or if a check fails, the last accepted effect remains active; the probe does not restore the previous effect automatically.
