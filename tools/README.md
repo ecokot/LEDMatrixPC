@@ -6,10 +6,10 @@
 - сканирует ближайшие BLE-устройства;
 - при выборе адреса подключается к устройству;
 - перечисляет GATT-службы, характеристики, свойства и дескрипторы;
-- при наличии характеристики Notify подписывается на уведомления;
-- выводит события в JSON Lines для удобной передачи результата.
+- подписывается на все обнаруженные GATT-характеристики со свойством `notify` (включая дополнительные характеристики, не известные заранее);
+- выводит события и уведомления в JSON Lines для удобной передачи результата.
 
-Утилита **не отправляет команды** в характеристику Write и не меняет настройки матрицы.
+Утилита **не отправляет команды** в характеристики Write и не меняет настройки матрицы. Подписка на Notify только принимает уведомления.
 
 ## Требования
 
@@ -32,7 +32,7 @@ uv sync --python 3.13
 В корне репозитория:
 
 ```powershell
-uv run python .\tools\ble_inspect.py --any
+uv run python .\\tools\\ble_inspect.py --any
 ```
 
 Найди в выводе устройство матрицы. Сохрани его адрес и имя.
@@ -42,28 +42,30 @@ uv run python .\tools\ble_inspect.py --any
 Если обнаруженный адрес совпадает с известным адресом, можно выполнить:
 
 ```powershell
-uv run python .\tools\ble_inspect.py
+uv run python .\\tools\\ble_inspect.py
 ```
 
 Если Windows показывает другой адрес, передай фактический адрес:
 
 ```powershell
-uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА"
+uv run python .\\tools\\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА"
 ```
 
-Скрипт перечислит GATT и будет слушать уведомления 8 секунд. Для более долгого ожидания:
+Скрипт перечислит GATT и будет слушать **все Notify-характеристики** 8 секунд. Для более долгого ожидания:
 
 ```powershell
-uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20
+uv run python .\\tools\\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20
 ```
+
+В журнале для каждой характеристики будут отдельные события `notification_subscription_started/stopped`. Полученные пакеты будут содержать поле `characteristic_uuid`, чтобы отличать уведомления разных характеристик.
 
 ## Что прислать для анализа
 
 Полный вывод обеих команд (можно сохранить через PowerShell):
 
 ```powershell
-uv run python .\tools\ble_inspect.py --any 2>&1 | Tee-Object .\ble-scan.txt
-uv run python .\tools\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20 2>&1 | Tee-Object .\ble-gatt.txt
+uv run python .\\tools\\ble_inspect.py --any 2>&1 | Tee-Object .\\ble-scan.txt
+uv run python .\\tools\\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" --listen-seconds 20 2>&1 | Tee-Object .\\ble-gatt.txt
 ```
 
 Перед отправкой можно скрыть адрес устройства, если не хочется публиковать его в чате. Не публикуй эти диагностические файлы в открытом репозитории.
