@@ -5,8 +5,8 @@ import unittest
 from tools.c2_protocol import (
     GRID,
     UploadAck,
-    build_upload,
     build_effect_packet,
+    build_upload,
     effect_payload,
     frame_blob,
     image_to_frame,
