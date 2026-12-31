@@ -2,7 +2,7 @@
 
 This probe performs one read-only state query, verifies the exact target and C2/400-LED
 state, then sends exactly one E0 02 effect command (one selected ID 1-17, speed 50,
-brightness 50). It never loops over IDs or retries a command.
+brightness 50). Single mode sends one selected ID. Cycle mode sends IDs 1-17 once each with a configurable hold time. No command is retried.
 It never sends power/color commands, EA 01..04 uploads, or writes to FE00/FF11.
 
 Actual execution requires --allow-state-change and an exact interactive confirmation.
@@ -31,6 +31,7 @@ TARGET_NAME = "IOTBT8C3"
 PRODUCT_ID = 0x00C2
 EXPECTED_LED_COUNT = 400
 DEFAULT_EFFECT_ID = 10
+DEFAULT_CYCLE_SECONDS = 30
 EFFECT_SPEED = 50
 EFFECT_BRIGHTNESS = 50
 MIN_EFFECT_ID = 1
@@ -40,6 +41,10 @@ DEFAULT_MAX_LEN = 182
 
 def confirmation_phrase(effect_id: int) -> str:
     return f"RUN C2 EFFECT {effect_id}"
+
+
+def cycle_confirmation_phrase(seconds_per_effect: int) -> str:
+    return f"RUN C2 EFFECT CYCLE 1-17 {seconds_per_effect}S"
 
 
 def emit(event: str, **fields: Any) -> None:
@@ -116,7 +121,7 @@ async def wait_for_state(
         return state
 
 
-def dry_run(effect_id: int = DEFAULT_EFFECT_ID) -> int:
+def dry_run(effect_id: int = DEFAULT_EFFECT_ID, *, cycle_effects: bool = False, seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
     query = segment_payload(b"\xEA\x81\x8A\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
     effect = build_effect_packet(
         effect_id,
@@ -125,6 +130,21 @@ def dry_run(effect_id: int = DEFAULT_EFFECT_ID) -> int:
         brightness=EFFECT_BRIGHTNESS,
         max_len=DEFAULT_MAX_LEN,
     )[0]
+    cycle_packets = []
+    if cycle_effects:
+        cycle_packets = [
+            {
+                "effect_id": selected_id,
+                "packet": build_effect_packet(
+                    selected_id,
+                    sequence=selected_id + 1,
+                    speed=EFFECT_SPEED,
+                    brightness=EFFECT_BRIGHTNESS,
+                    max_len=DEFAULT_MAX_LEN,
+                )[0].hex(" "),
+            }
+            for selected_id in range(MIN_EFFECT_ID, MAX_EFFECT_ID + 1)
+        ]
     emit(
         "dry_run",
         target_address=TARGET_ADDRESS,
@@ -135,6 +155,9 @@ def dry_run(effect_id: int = DEFAULT_EFFECT_ID) -> int:
         state_query_packet=query.hex(" "),
         effect_packet=effect.hex(" "),
         effect_id=effect_id,
+        cycle_effects=cycle_effects,
+        seconds_per_effect=seconds_per_effect if cycle_effects else None,
+        cycle_packets=cycle_packets,
         speed=EFFECT_SPEED,
         brightness=EFFECT_BRIGHTNESS,
         ble_io=False,
@@ -263,43 +286,147 @@ async def run_probe(effect_id: int = DEFAULT_EFFECT_ID) -> int:
             await client.stop_notify(notify_characteristic)
 
 
+
+async def run_cycle(seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
+    target = TARGET_ADDRESS.lower()
+    emit("cycle_scan_started", target_address=target, effect_ids=list(range(1, 18)), seconds_per_effect=seconds_per_effect)
+    discovered = await BleakScanner.discover(timeout=8.0, return_adv=True)
+    matches = [(device, advertisement) for device, advertisement in discovered.values() if device.address.lower() == target]
+    if not matches:
+        emit("refused", reason="exact_target_address_not_found", writes_performed=False)
+        return 2
+    device, advertisement = matches[0]
+    if advertised_product(advertisement) is None:
+        emit("refused", reason="advertising_does_not_confirm_product_0xC2", writes_performed=False)
+        return 3
+    name = device.name or advertisement.local_name or ""
+    if name and name != TARGET_NAME:
+        emit("refused", reason="unexpected_device_name", observed_name=name, writes_performed=False)
+        return 4
+
+    notifications: asyncio.Queue[bytes] = asyncio.Queue()
+    async with BleakClient(device, timeout=20.0) as client:
+        write_characteristic = None
+        notify_characteristic = None
+        service_found = False
+        for service in client.services:
+            if service.uuid.lower() != SERVICE_UUID:
+                continue
+            service_found = True
+            for characteristic in service.characteristics:
+                if characteristic.uuid.lower() == WRITE_UUID:
+                    write_characteristic = characteristic
+                elif characteristic.uuid.lower() == NOTIFY_UUID:
+                    notify_characteristic = characteristic
+        if not service_found or write_characteristic is None or notify_characteristic is None:
+            emit("refused", reason="expected_FFFF_FF01_FF02_profile_not_found", writes_performed=False)
+            return 5
+        if "write-without-response" not in write_characteristic.properties:
+            emit("refused", reason="FF01_write_without_response_not_supported", writes_performed=False)
+            return 6
+        if "notify" not in notify_characteristic.properties:
+            emit("refused", reason="FF02_notifications_not_supported", writes_performed=False)
+            return 7
+
+        def on_notification(sender: object, data: bytearray) -> None:
+            packet = bytes(data)
+            emit("notification", sender=str(sender), length=len(packet), hex=packet.hex(" "))
+            notifications.put_nowait(packet)
+
+        await client.start_notify(notify_characteristic, on_notification)
+        try:
+            query = segment_payload(b"\\xEA\\x81\\x8A\\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
+            emit("read_only_state_query", packet=query.hex(" "), writes_state=False)
+            await client.write_gatt_char(write_characteristic, query, response=False)
+            initial_state = await wait_for_state(notifications, timeout=6.0)
+            if initial_state["led_count"] != EXPECTED_LED_COUNT or initial_state["power"] != 0x23:
+                emit("refused", reason="state_must_confirm_powered_on_400_LED_C2", state=initial_state, effect_commands_sent=0)
+                return 8
+
+            for effect_id in range(MIN_EFFECT_ID, MAX_EFFECT_ID + 1):
+                while not notifications.empty():
+                    notifications.get_nowait()
+                packet = build_effect_packet(
+                    effect_id,
+                    sequence=effect_id + 1,
+                    speed=EFFECT_SPEED,
+                    brightness=EFFECT_BRIGHTNESS,
+                    max_len=DEFAULT_MAX_LEN,
+                )[0]
+                started = asyncio.get_running_loop().time()
+                emit("cycle_effect_sending", effect_id=effect_id, packet=packet.hex(" "), speed=EFFECT_SPEED, brightness=EFFECT_BRIGHTNESS, hold_seconds=seconds_per_effect, retry=False, flash_write=False)
+                await client.write_gatt_char(write_characteristic, packet, response=False)
+                state = await wait_for_state(
+                    notifications,
+                    timeout=6.0,
+                    expected_mode=0x67,
+                    expected_effect=effect_id,
+                    expected_speed=EFFECT_SPEED,
+                )
+                emit("cycle_effect_confirmed", effect_id=effect_id, state=state)
+                remaining = seconds_per_effect - (asyncio.get_running_loop().time() - started)
+                if remaining > 0:
+                    await asyncio.sleep(remaining)
+                emit("cycle_effect_hold_complete", effect_id=effect_id)
+
+            emit("cycle_completed", effect_count=17, final_effect_id=17, restored_previous_effect=False, flash_write=False)
+            return 0
+        finally:
+            await client.stop_notify(notify_characteristic)
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="One guarded built-in effect test on the exact IOTBT C2 device."
     )
     parser.add_argument("--dry-run", action="store_true", help="print packets without BLE I/O")
+    parser.add_argument("--cycle-effects", action="store_true", help="send each built-in effect ID 1-17 once")
+    parser.add_argument("--seconds-per-effect", type=int, default=DEFAULT_CYCLE_SECONDS, help="hold each cycle effect (default: 30 seconds; range 1-600)")
     parser.add_argument(
         "--effect-id",
         type=int,
         choices=range(MIN_EFFECT_ID, MAX_EFFECT_ID + 1),
         default=DEFAULT_EFFECT_ID,
-        help="one documented effect ID (1-17); no automatic iteration",
+        help="one documented effect ID (1-17); ignored in cycle mode",
     )
     parser.add_argument(
         "--allow-state-change",
         action="store_true",
-        help="allow one built-in effect command after interactive confirmation",
+        help="allow one selected effect or one full 1-17 cycle after interactive confirmation",
     )
     return parser.parse_args(argv)
 
 
 async def main() -> int:
     args = parse_args()
+    if args.seconds_per_effect < 1 or args.seconds_per_effect > 600:
+        emit("refused", reason="seconds_per_effect_must_be_between_1_and_600", writes_performed=False)
+        return 12
     if args.dry_run:
-        return dry_run(args.effect_id)
+        return dry_run(args.effect_id, cycle_effects=args.cycle_effects, seconds_per_effect=args.seconds_per_effect)
     if not args.allow_state_change:
-        emit(
-            "refused",
-            reason="--allow-state-change_required",
-            writes_performed=False,
-        )
+        emit("refused", reason="--allow-state-change_required", writes_performed=False)
         return 10
 
+    if args.cycle_effects:
+        print(
+            "\\nThis test changes the visible effect on the exact C2 matrix.\\n"
+            f"It sends effects 1-17 once each, holding each for {args.seconds_per_effect} seconds.\\n"
+            "It sends no power/color commands and does not write frames to flash.\\n"
+            "It uses only FFFF/FF01 and FFFF/FF02.\\n"
+            "If interrupted or if a check fails, the last accepted effect remains active.\\n"
+        )
+        expected_confirmation = cycle_confirmation_phrase(args.seconds_per_effect)
+        confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
+        if confirmation != expected_confirmation:
+            emit("cancelled", writes_performed=False)
+            return 11
+        return await run_cycle(args.seconds_per_effect)
+
     print(
-        "\nThis test changes the visible effect on the exact C2 matrix.\n"
-        f"It sends one built-in effect command (ID {args.effect_id}, speed 50, brightness 50).\n"
-        "It does not send power/color commands and does not write frames to flash.\n"
-        "It uses only FFFF/FF01 and FFFF/FF02.\n"
+        "\\nThis test changes the visible effect on the exact C2 matrix.\\n"
+        f"It sends one built-in effect command (ID {args.effect_id}, speed 50, brightness 50).\\n"
+        "It does not send power/color commands and does not write frames to flash.\\n"
+        "It uses only FFFF/FF01 and FFFF/FF02.\\n"
     )
     expected_confirmation = confirmation_phrase(args.effect_id)
     confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
