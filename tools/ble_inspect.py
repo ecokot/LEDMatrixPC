@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import sys
 from datetime import datetime, timezone
 
 from bleak import BleakClient, BleakScanner
@@ -37,7 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--address",
         default=DEFAULT_ADDRESS,
-        help=f"BLE address to select (default: {DEFAULT_ADDRESS}); use --any to list only.",
+        help=f"BLE address to select (default: {DEFAULT_ADDRESS}).",
     )
     parser.add_argument(
         "--any",
@@ -75,8 +74,7 @@ async def main() -> int:
     )
 
     devices = []
-    for _, pair in discovered.items():
-        device, advertisement = pair
+    for device, advertisement in discovered.values():
         services = sorted(str(value).lower() for value in (advertisement.service_uuids or []))
         devices.append(
             {
@@ -86,7 +84,8 @@ async def main() -> int:
                 "rssi": advertisement.rssi,
                 "service_uuids": services,
                 "manufacturer_data": {
-                    str(key): value.hex(" ") for key, value in advertisement.manufacturer_data.items()
+                    str(key): value.hex(" ")
+                    for key, value in advertisement.manufacturer_data.items()
                 },
             }
         )
@@ -174,7 +173,10 @@ async def main() -> int:
             await client.stop_notify(NOTIFY_UUID)
             emit("notification_subscription_stopped", uuid=NOTIFY_UUID)
         elif not args.no_notify:
-            emit("notification_subscription_skipped", reason="expected_notify_characteristic_not_found")
+            emit(
+                "notification_subscription_skipped",
+                reason="expected_notify_characteristic_not_found",
+            )
 
         emit("inspection_completed", address=device.address, is_connected=client.is_connected)
 
