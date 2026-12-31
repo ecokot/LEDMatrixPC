@@ -152,7 +152,13 @@ async def main() -> int:
     device = matches[0]["device"]
     emit("connecting", address=device.address, name=device.name)
     async with BleakClient(device, timeout=20.0) as client:
-        emit("connected", address=device.address, is_connected=client.is_connected)
+        emit(
+            "connected",
+            address=device.address,
+            is_connected=client.is_connected,
+            backend_id=getattr(client, "backend_id", None),
+            mtu_size=getattr(client, "mtu_size", None),
+        )
 
         services = client.services
         found_write = False
@@ -184,6 +190,11 @@ async def main() -> int:
                     handle=characteristic.handle,
                     is_expected_write=uuid == WRITE_UUID,
                     is_expected_notify=uuid == NOTIFY_UUID,
+                    max_write_without_response_size=(
+                        getattr(characteristic, "max_write_without_response_size", None)
+                        if "write-without-response" in characteristic.properties
+                        else None
+                    ),
                 )
                 for descriptor in characteristic.descriptors:
                     emit(
