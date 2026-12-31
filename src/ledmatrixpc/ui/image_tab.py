@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPixmap
@@ -20,9 +21,14 @@ from ledmatrixpc.protocol.c2 import image_to_frame
 class StaticImageTab(QWidget):
     """A one-frame workflow; upload overwrites the controller's persistent frame."""
 
-    def __init__(self, device: C2Device) -> None:
+    def __init__(
+        self,
+        device: C2Device,
+        on_busy_changed: Callable[[bool], None] | None = None,
+    ) -> None:
         super().__init__()
         self.device = device
+        self.on_busy_changed = on_busy_changed
         self.source_image: QImage | None = None
         self.pixels: list[tuple[int, int, int]] | None = None
         self.background = (0, 0, 0)
@@ -185,6 +191,12 @@ class StaticImageTab(QWidget):
         self._uploading = True
         self.upload_button.setEnabled(False)
         self.open_button.setEnabled(False)
+        self.fit_combo.setEnabled(False)
+        self.side_combo.setEnabled(False)
+        self.flip_check.setEnabled(False)
+        self.background_button.setEnabled(False)
+        if self.on_busy_changed:
+            self.on_busy_changed(True)
         self.status_label.setText("Проверка профиля и параметров BLE…")
 
         def progress(message: str) -> None:
@@ -207,6 +219,12 @@ class StaticImageTab(QWidget):
         finally:
             self._uploading = False
             self.open_button.setEnabled(True)
+            self.fit_combo.setEnabled(True)
+            self.side_combo.setEnabled(True)
+            self.flip_check.setEnabled(True)
+            self.background_button.setEnabled(True)
             self.upload_button.setEnabled(
                 self.device.is_connected and self.pixels is not None
             )
+            if self.on_busy_changed:
+                self.on_busy_changed(False)

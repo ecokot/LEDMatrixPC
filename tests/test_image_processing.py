@@ -26,7 +26,19 @@ def test_fit_uses_selected_background_for_empty_canvas_area() -> None:
     assert preview.pixelColor(0, 0) == QColor(0, 0, 255)
 
 
-def test_fill_crops_centered_overflow() -> None:
+def test_transparent_source_pixels_are_composited_over_background() -> None:
+    source = QImage(20, 20, QImage.Format.Format_ARGB32)
+    source.fill(QColor(0, 0, 0, 0))
+    source.setPixelColor(10, 10, QColor(255, 0, 0, 128))
+    _, pixels = render_image(source, background=(0, 0, 255))
+    red, green, blue = pixels[10 * 20 + 10]
+    assert red in (127, 128)
+    assert green == 0
+    assert blue in (127, 128)
+    assert pixels[0] == (0, 0, 255)
+
+
+def test_fill_crops_centered_overflow() -> None
     source = _solid_image(40, 20, QColor(0, 255, 0))
     _, pixels = render_image(source, fit_mode="fill")
     assert len(pixels) == 400
