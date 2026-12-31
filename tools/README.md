@@ -132,7 +132,15 @@ Offline packet preview (no BLE scan, connection or writes):
 uv run python .\\tools\\c2_effect_probe.py --dry-run
 ```
 
-The physical test requires `--allow-state-change` and the exact interactive phrase `RUN C2 EFFECT 10`. It is deliberately fixed to the known target address and sends exactly one command: effect ID 10, speed 50, brightness 50. Before sending it:
+The physical test requires `--allow-state-change` and an exact interactive phrase bound to the selected ID, for example `RUN C2 EFFECT 1`. The optional `--effect-id` accepts one ID from 1 through 17 (default 10); it never iterates or scans IDs. It is deliberately fixed to the known target address and sends exactly one command for the selected effect, speed 50, brightness 50.
+
+Offline preview for effect 1:
+
+```powershell
+uv run python .\\tools\\c2_effect_probe.py --effect-id 1 --dry-run
+```
+
+Before sending a physical command it:
 
 - scans for the exact target address and verifies advertising product ID `0x00C2`;
 - connects only to service `FFFF`, write `FF01`, notify `FF02`;
