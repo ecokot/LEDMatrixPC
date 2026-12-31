@@ -29,6 +29,7 @@ class MainWindow(QMainWindow):
             self._cycle_step_changed,
             self._cycle_error,
             self._cycle_finished,
+            self._cycle_completed,
         )
         self.sequences: dict[str, list[SequenceItem]] = {}
         self._allow_close = False
@@ -343,8 +344,9 @@ class MainWindow(QMainWindow):
 
     def _cycle_finished(self) -> None:
         self._update_cycle_controls(False)
-        if not self.repeat_check.isChecked() and self.cycle_status.text().startswith("Проход "):
-            self.cycle_status.setText("Цикл завершён")
+
+    def _cycle_completed(self) -> None:
+        self.cycle_status.setText("Цикл завершён")
 
     @asyncSlot()
     async def start_cycle(self) -> None:
