@@ -93,6 +93,8 @@ class C2Device:
         return self._sequence
 
     async def connect(self, device: BLEDevice) -> DeviceState:
+        if device.address.lower() != TARGET_ADDRESS.lower():
+            raise RuntimeError("Разрешено подключение только к проверенной матрице IOTBT8C3.")
         await self.disconnect()
         self.device = device
         client = BleakClient(device, timeout=20.0, disconnected_callback=self._on_disconnect)
@@ -142,18 +144,23 @@ class C2Device:
             raise RuntimeError("BLE-соединение отсутствует.")
         await self._client.write_gatt_char(self._write_characteristic, packet, response=False)
 
-    async def _wait_state(self, timeout: float = 6.0) -> DeviceState:
+    async def _wait_state(self, timeout: float = 6.0, *, expected_effect: int | None = None, expected_speed: int | None = None) -> DeviceState:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         while True:
             remaining = deadline - loop.time()
             if remaining <= 0:
-                raise TimeoutError("Контроллер не прислал состояние EA 81.")
+                raise TimeoutError("Контроллер не прислал подходящее состояние EA 81.")
             packet = await asyncio.wait_for(self._notifications.get(), remaining)
             state = parse_state(packet)
-            if state is not None and state.product_id == PRODUCT_ID:
-                self.state = state
-                return state
+            if state is None or state.product_id != PRODUCT_ID:
+                continue
+            self.state = state
+            if expected_effect is not None and (state.mode != 0x67 or state.effect_id != expected_effect):
+                continue
+            if expected_speed is not None and state.speed != expected_speed:
+                continue
+            return state
 
     async def query_state(self) -> DeviceState:
         while not self._notifications.empty():
@@ -175,7 +182,7 @@ class C2Device:
         )[0]
         await self._write(packet)
         try:
-            state = await self._wait_state()
+            state = await self._wait_state(expected_effect=effect_id, expected_speed=speed)
         except TimeoutError:
             # Never resend a state-changing command; perform one read-only query.
             state = await self.query_state()
