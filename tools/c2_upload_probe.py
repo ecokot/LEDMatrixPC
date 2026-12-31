@@ -20,14 +20,24 @@ from typing import Any
 
 from bleak import BleakClient, BleakScanner
 
-from c2_protocol import (
-    DEFAULT_MAX_LEN,
-    build_upload,
-    make_test_pattern,
-    parse_upload_ack,
-    play_payload,
-    segment_payload,
-)
+try:
+    from .c2_protocol import (
+        DEFAULT_MAX_LEN,
+        build_upload,
+        make_test_pattern,
+        parse_upload_ack,
+        play_payload,
+        segment_payload,
+    )
+except ImportError:  # Running this file directly from tools/ on Windows.
+    from c2_protocol import (
+        DEFAULT_MAX_LEN,
+        build_upload,
+        make_test_pattern,
+        parse_upload_ack,
+        play_payload,
+        segment_payload,
+    )
 
 SERVICE_UUID = "0000ffff-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
