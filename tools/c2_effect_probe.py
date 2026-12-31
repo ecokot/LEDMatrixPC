@@ -399,21 +399,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 async def main() -> int:
     args = parse_args()
     if args.seconds_per_effect < 1 or args.seconds_per_effect > 600:
-        emit("refused", reason="seconds_per_effect_must_be_between_1_and_600", writes_performed=False)
+        emit(
+            "refused",
+            reason="seconds_per_effect_must_be_between_1_and_600",
+            writes_performed=False,
+        )
         return 12
     if args.dry_run:
-        return dry_run(args.effect_id, cycle_effects=args.cycle_effects, seconds_per_effect=args.seconds_per_effect)
+        return dry_run(
+            args.effect_id,
+            cycle_effects=args.cycle_effects,
+            seconds_per_effect=args.seconds_per_effect,
+        )
     if not args.allow_state_change:
         emit("refused", reason="--allow-state-change_required", writes_performed=False)
         return 10
 
     if args.cycle_effects:
         print(
-            "\nThis test changes the visible effect on the exact C2 matrix.\\n"
-            f"It sends effects 1-17 once each, holding each for {args.seconds_per_effect} seconds.\n"
-            "It sends no power/color commands and does not write frames to flash.\n"
-            "It uses only FFFF/FF01 and FFFF/FF02.\n"
-            "If interrupted or if a check fails, the last accepted effect remains active.\n"
+            f"""This test changes the visible effect on the exact C2 matrix.
+It sends effects 1-17 once each, holding each for {args.seconds_per_effect} seconds.
+It sends no power/color commands and does not write frames to flash.
+It uses only FFFF/FF01 and FFFF/FF02.
+If interrupted or if a check fails, the last accepted effect remains active.
+"""
         )
         expected_confirmation = cycle_confirmation_phrase(args.seconds_per_effect)
         confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
@@ -423,10 +432,11 @@ async def main() -> int:
         return await run_cycle(args.seconds_per_effect)
 
     print(
-        "\\nThis test changes the visible effect on the exact C2 matrix.\\n"
-        f"It sends one built-in effect command (ID {args.effect_id}, speed 50, brightness 50).\\n"
-        "It does not send power/color commands and does not write frames to flash.\\n"
-        "It uses only FFFF/FF01 and FFFF/FF02.\\n"
+        f"""This test changes the visible effect on the exact C2 matrix.
+It sends one built-in effect command (ID {args.effect_id}, speed 50, brightness 50).
+It does not send power/color commands and does not write frames to flash.
+It uses only FFFF/FF01 and FFFF/FF02.
+"""
     )
     expected_confirmation = confirmation_phrase(args.effect_id)
     confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
