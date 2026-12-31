@@ -85,3 +85,14 @@ uv run python .\\tools\\ble_inspect.py --address "АДРЕС_ИЗ_ВЫВОДА" 
 Перед отправкой можно скрыть адрес устройства, если не хочется публиковать его в чате. Не публикуй эти диагностические файлы в открытом репозитории.
 
 Если приложение Surplife одновременно подключено к матрице, отключи его на время диагностики: BLE-контроллер может не допускать два одновременных соединения.
+
+
+## Offline C2 protocol checks
+
+The pure protocol helpers in `tools/c2_protocol.py` do not access Bluetooth or write to a device. Run their standard-library tests with:
+
+```powershell
+uv run python -m unittest discover -s tests -v
+```
+
+These tests cover the 20×20 HSV16 pixel vectors, column-major mapping, raw LZ4 golden vector, EA 01–04 payloads, V0 fragmentation and upload-ACK parsing. They are offline tests only; they do not prove compatibility with the user's exact hardware.
