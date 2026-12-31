@@ -182,6 +182,7 @@ def parse_args() -> argparse.Namespace:
 
 def dry_run() -> int:
     steps = build_upload([make_test_pattern()])
+    content_fragments = segment_payload(steps[2].payload, 4, max_len=DEFAULT_MAX_LEN)
     emit(
         "dry_run_only",
         writes_performed=False,
@@ -189,6 +190,8 @@ def dry_run() -> int:
         step_sizes=[{"name": step.name, "payload_bytes": len(step.payload)} for step in steps],
         compressed_frame_bytes=len(steps[2].payload) - 4,
         expected_transport_max_len=DEFAULT_MAX_LEN,
+        content_fragment_count=len(content_fragments),
+        content_fragment_lengths=[len(fragment) for fragment in content_fragments],
         play_payload=play_payload().hex(" "),
         note="No BLE scan, connection or write was performed.",
     )
