@@ -408,7 +408,9 @@ class MainWindow(QMainWindow):
         asyncio.create_task(self._shutdown())
 
     async def _shutdown(self) -> None:
-        await self.scheduler.stop()
-        await self.device.disconnect()
-        self._allow_close = True
-        self.close()
+        try:
+            await self.scheduler.stop()
+            await self.device.disconnect()
+        finally:
+            self._allow_close = True
+            self.close()
