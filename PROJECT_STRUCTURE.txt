@@ -1,5 +1,8 @@
 LEDMatrixPC/
 ├── README.md
+├── pyproject.toml
+├── uv.lock
+├── PROJECT_STRUCTURE.txt
 ├── docs/
 │   ├── plan.MD
 │   ├── DEVELOPMENT_HISTORY.md
@@ -8,27 +11,45 @@ LEDMatrixPC/
 │   │       ├── LA-00-01.md
 │   │       └── LA-00-02.md
 │   └── stage-01/
-│       └── task/
+│       ├── task/
+│       │   └── LA-01-01.md
+│       └── report/
 │           └── LA-01-01.md
-└── PROJECT_STRUCTURE.txt
+├── src/
+│   └── ledmatrixpc/
+│       ├── __init__.py
+│       ├── app/
+│       │   ├── __init__.py
+│       │   └── main.py
+│       ├── device/
+│       │   ├── __init__.py
+│       │   └── c2.py
+│       ├── effects/
+│       │   ├── __init__.py
+│       │   ├── catalog.py
+│       │   ├── scheduler.py
+│       │   └── sequences.py
+│       ├── protocol/
+│       │   ├── __init__.py
+│       │   └── c2.py
+│       └── ui/
+│           └── main_window.py
+├── tests/
+│   ├── test_c2_device_state.py
+│   ├── test_effect_scheduler.py
+│   └── test_effect_sequences.py
+└── tools/
+    └── c2_protocol.py
 
-Планируемая структура приложения (будет уточнена при Stage 1):
+## Назначение основных частей
 
-src/
-└── ledmatrixpc/
-    ├── app/          # Координация сценариев приложения и циклов эффектов
-    ├── ui/           # PySide6: окна, вкладки и виджеты
-    ├── media/        # Импорт и преобразование PNG/JPG/GIF
-    ├── animation/    # Воспроизведение последовательностей кадров
-    ├── text/         # Генерация бегущей строки
-    ├── device/       # BLE-сканирование, единая сессия и профиль устройства
-    ├── effects/      # Каталог встроенных эффектов и планировщик последовательностей
-    ├── settings/     # Локальные настройки и сохранённые последовательности
-    ├── protocol/     # Подтверждённый протокол контроллера
-    └── transport/    # Очередь и отправка кадров
+- `src/ledmatrixpc/app` — точка входа приложения и запуск Qt/asyncio event loop.
+- `src/ledmatrixpc/ui` — PySide6 GUI.
+- `src/ledmatrixpc/device` — BLE-подключение, проверка профиля C2 и команды эффектов.
+- `src/ledmatrixpc/effects` — каталог встроенных эффектов, пользовательские последовательности и планировщик.
+- `src/ledmatrixpc/protocol` — общие builders/parsers протокола C2.
+- `tests` — автоматические тесты состояния устройства, последовательностей и планировщика.
+- `tools` — диагностические инструменты; `c2_protocol.py` оставлен совместимым фасадом к общему protocol package.
+- `docs/stage-01/report` — отчёты пользовательской проверки этапа.
 
-tests/
-├── unit/
-└── integration/
-
-Структура выше — целевая схема, а не уже созданные каталоги/модули.
+Редакторы изображений, GIF и бегущей строки, а также соответствующие media/animation/text модули пока не реализованы.
