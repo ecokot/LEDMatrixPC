@@ -5,6 +5,7 @@ import unittest
 from tools.c2_effect_probe import (
     cycle_confirmation_phrase,
     confirmation_phrase,
+    effect_matches_state,
     parse_args,
     parse_state,
 )
@@ -33,6 +34,14 @@ class C2EffectProbeStateTests(unittest.TestCase):
     def test_parse_transport_wrapped_effect_state(self) -> None:
         wrapped = bytes.fromhex("04 3d 80 00 00 19 1a 16") + STATE
         self.assertEqual(parse_state(wrapped), parse_state(STATE))
+
+    def test_effect_matches_state_for_cycle_skip(self) -> None:
+        state = parse_state(STATE)
+        self.assertIsNotNone(state)
+        assert state is not None
+        self.assertTrue(effect_matches_state(state, 10))
+        self.assertFalse(effect_matches_state(state, 1))
+        self.assertFalse(effect_matches_state({**state, "speed": 49}, 10))
 
     def test_reject_unrelated_or_short_notifications(self) -> None:
         self.assertIsNone(parse_state(b"\x00\x01\x02"))
