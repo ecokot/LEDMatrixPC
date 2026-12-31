@@ -115,6 +115,10 @@ async def main() -> int:
                     str(key): value.hex(" ")
                     for key, value in advertisement.manufacturer_data.items()
                 },
+                "service_data": {
+                    str(key).lower(): value.hex(" ")
+                    for key, value in advertisement.service_data.items()
+                },
             }
         )
 
@@ -127,6 +131,7 @@ async def main() -> int:
             rssi=item["rssi"],
             service_uuids=item["service_uuids"],
             manufacturer_data=item["manufacturer_data"],
+            service_data=item["service_data"],
         )
 
     if args.any:
