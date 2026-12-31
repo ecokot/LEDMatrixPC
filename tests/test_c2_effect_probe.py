@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import unittest
 
-from tools.c2_effect_probe import confirmation_phrase, parse_args, parse_state
+from tools.c2_effect_probe import (
+    confirmation_phrase,
+    cycle_confirmation_phrase,
+    parse_args,
+    parse_state,
+)
 
 
 STATE = bytes.fromhex(
@@ -43,6 +48,15 @@ class C2EffectProbeStateTests(unittest.TestCase):
     def test_confirmation_phrase_is_bound_to_selected_effect(self) -> None:
         self.assertEqual(confirmation_phrase(1), "RUN C2 EFFECT 1")
         self.assertEqual(confirmation_phrase(10), "RUN C2 EFFECT 10")
+
+    def test_cycle_arguments_and_confirmation(self) -> None:
+        args = parse_args(["--cycle-effects", "--seconds-per-effect", "30"])
+        self.assertTrue(args.cycle_effects)
+        self.assertEqual(args.seconds_per_effect, 30)
+        self.assertEqual(
+            cycle_confirmation_phrase(30),
+            "RUN C2 EFFECT CYCLE 1-17 30S",
+        )
 
 if __name__ == "__main__":
     unittest.main()
