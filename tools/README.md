@@ -96,3 +96,27 @@ uv run python -m unittest discover -s tests -v
 ```
 
 These tests cover the 20×20 HSV16 pixel vectors, column-major mapping, raw LZ4 golden vector, EA 01–04 payloads, V0 fragmentation and upload-ACK parsing. They are offline tests only; they do not prove compatibility with the user's exact hardware.
+
+
+## Experimental one-frame C2 upload probe
+
+`tools/c2_upload_probe.py` is a guarded Stage 0 experiment, not the production transport.
+
+Offline preview (no BLE scan, no connection, no writes):
+
+```powershell
+uv run python .\tools\c2_upload_probe.py --dry-run
+```
+
+The physical test is intentionally gated by both `--allow-flash-write` and
+`--play-test-pattern`, followed by an exact interactive confirmation phrase. It:
+
+- targets only the supplied BLE address (default is the user's known address);
+- requires advertising product ID `0x00C2`, service `FFFF`, `FF01` write and `FF02` notify;
+- sends a read-only state query first and requires product `0xC2`, 400 LEDs and power on;
+- requires a negotiated MTU of at least 185 and uses the conservative 182-byte C2 fragment size;
+- uploads exactly one deterministic 20×20 test frame, waits for each `EA 01`–`EA 04` acknowledgement, and does not retry on timeout;
+- then sends `E2 09` mode 2 to hold the test frame at 50% brightness;
+- never writes to `FE00/FF11`.
+
+**Important:** this physical test replaces the animation stored in device flash. The previous flash contents cannot be backed up or restored by the probe. Do not run it until the user has explicitly approved this one-frame flash-write test. The probe has not been run on the user's device.
