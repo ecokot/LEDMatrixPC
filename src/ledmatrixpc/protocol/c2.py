@@ -319,9 +319,8 @@ def effect_payload(
 ) -> bytes:
     """Build the C2 built-in effect payload E0 02 <preview> <id> <speed> <brightness>.
 
-    The C2-specific reference lists IDs 1..17; only IDs 1 and 10 were hardware-verified
-    on a different IOTBT437 unit. This helper validates the documented range but does
-    not claim every ID works on every firmware revision.
+    IDs 1..17 were physically confirmed on the user's C2 / LED-version-6 / 400-LED
+    device. This offline helper validates the known command range and performs no I/O.
     """
     _check_range("effect_id", effect_id, 1, 17)
     _check_range("speed", speed, 0, 100)
