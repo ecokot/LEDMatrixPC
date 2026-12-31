@@ -5,7 +5,8 @@ LEDMatrixPC/
 │   ├── DEVELOPMENT_HISTORY.md
 │   └── stage-00/
 │       └── task/
-│           └── LA-00-01.md
+│           ├── LA-00-01.md
+│           └── LA-00-02.md
 └── PROJECT_STRUCTURE.txt
 
 Планируемая структура приложения (будет уточнена при Stage 1):
