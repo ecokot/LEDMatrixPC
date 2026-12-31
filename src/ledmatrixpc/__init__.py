@@ -1,0 +1,1 @@
+"""LEDMatrixPC Windows application."""
