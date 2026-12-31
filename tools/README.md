@@ -145,6 +145,6 @@ Before sending a physical command it:
 - scans for the exact target address and verifies advertising product ID `0x00C2`;
 - connects only to service `FFFF`, write `FF01`, notify `FF02`;
 - sends one read-only state query and requires product `0x00C2`, 400 LEDs and power on;
-- sends one `E0 02` effect command and waits for state mode `0x67`, effect ID 10 and speed 50.
+- sends one `E0 02` effect command and waits for state mode `0x67`, the selected effect ID and speed 50.
 
 The probe aborts rather than powering on an off matrix. It sends no power or color commands, does not call `EA 01–04`, does not write to flash or `FE00/FF11`, and does not retry. Brightness is not available in the state response, so visual confirmation is still required. Do not run the physical command until the user explicitly approves this exact test.
