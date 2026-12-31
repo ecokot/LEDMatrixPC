@@ -1,7 +1,8 @@
 """Guarded one-command probe for a built-in effect on the user's IOTBT C2 curtain.
 
 This probe performs one read-only state query, verifies the exact target and C2/400-LED
-state, then sends exactly one E0 02 effect command (ID 10, speed 50, brightness 50).
+state, then sends exactly one E0 02 effect command (one selected ID 1-17, speed 50,
+brightness 50). It never loops over IDs or retries a command.
 It never sends power/color commands, EA 01..04 uploads, or writes to FE00/FF11.
 
 Actual execution requires --allow-state-change and an exact interactive confirmation.
@@ -29,11 +30,16 @@ TARGET_ADDRESS = "08:65:F0:1B:08:C3"
 TARGET_NAME = "IOTBT8C3"
 PRODUCT_ID = 0x00C2
 EXPECTED_LED_COUNT = 400
-EFFECT_ID = 10
+DEFAULT_EFFECT_ID = 10
 EFFECT_SPEED = 50
 EFFECT_BRIGHTNESS = 50
-CONFIRMATION = "RUN C2 EFFECT 10"
+MIN_effect_id = 1
+MAX_effect_id = 17
 DEFAULT_MAX_LEN = 182
+
+
+def confirmation_phrase(effect_id: int) -> str:
+    return f"RUN C2 EFFECT {effect_id}"
 
 
 def emit(event: str, **fields: Any) -> None:
@@ -110,10 +116,10 @@ async def wait_for_state(
         return state
 
 
-def dry_run() -> int:
+def dry_run(effect_id: int = DEFAULT_EFFECT_ID) -> int:
     query = segment_payload(b"\xEA\x81\x8A\x8B", 1, max_len=DEFAULT_MAX_LEN)[0]
     effect = build_effect_packet(
-        EFFECT_ID,
+        effect_id,
         sequence=2,
         speed=EFFECT_SPEED,
         brightness=EFFECT_BRIGHTNESS,
@@ -128,7 +134,7 @@ def dry_run() -> int:
         notify_uuid=NOTIFY_UUID,
         state_query_packet=query.hex(" "),
         effect_packet=effect.hex(" "),
-        effect_id=EFFECT_ID,
+        effect_id=effect_id,
         speed=EFFECT_SPEED,
         brightness=EFFECT_BRIGHTNESS,
         ble_io=False,
@@ -137,7 +143,7 @@ def dry_run() -> int:
     return 0
 
 
-async def run_probe() -> int:
+async def run_probe(effect_id: int = DEFAULT_EFFECT_ID) -> int:
     target = TARGET_ADDRESS.lower()
     emit("scan_started", target_address=target)
     discovered = await BleakScanner.discover(timeout=8.0, return_adv=True)
@@ -207,7 +213,7 @@ async def run_probe() -> int:
                 return 8
             if (
                 state["mode"] == 0x67
-                and state["effect_id"] == EFFECT_ID
+                and state["effect_id"] == effect_id
                 and state["speed"] == EFFECT_SPEED
             ):
                 emit(
@@ -223,7 +229,7 @@ async def run_probe() -> int:
                 notifications.get_nowait()
 
             effect = build_effect_packet(
-                EFFECT_ID,
+                effect_id,
                 sequence=2,
                 speed=EFFECT_SPEED,
                 brightness=EFFECT_BRIGHTNESS,
@@ -232,7 +238,7 @@ async def run_probe() -> int:
             emit(
                 "effect_command_sending",
                 packet=effect.hex(" "),
-                effect_id=EFFECT_ID,
+                effect_id=effect_id,
                 speed=EFFECT_SPEED,
                 brightness=EFFECT_BRIGHTNESS,
                 flash_write=False,
@@ -243,7 +249,7 @@ async def run_probe() -> int:
                 notifications,
                 timeout=6.0,
                 expected_mode=0x67,
-                expected_effect=EFFECT_ID,
+                expected_effect=effect_id,
                 expected_speed=EFFECT_SPEED,
             )
             emit(
@@ -257,23 +263,30 @@ async def run_probe() -> int:
             await client.stop_notify(notify_characteristic)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="One guarded built-in effect test on the exact IOTBT C2 device."
     )
     parser.add_argument("--dry-run", action="store_true", help="print packets without BLE I/O")
     parser.add_argument(
+        "--effect-id",
+        type=int,
+        choices=range(MIN_EFFECT_ID, MAX_EFFECT_ID + 1),
+        default=DEFAULT_EFFECT_ID,
+        help="one documented effect ID (1-17); no automatic iteration",
+    )
+    parser.add_argument(
         "--allow-state-change",
         action="store_true",
         help="allow one built-in effect command after interactive confirmation",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 async def main() -> int:
     args = parse_args()
     if args.dry_run:
-        return dry_run()
+        return dry_run(args.effect_id)
     if not args.allow_state_change:
         emit(
             "refused",
@@ -284,15 +297,16 @@ async def main() -> int:
 
     print(
         "\nThis test changes the visible effect on the exact C2 matrix.\n"
-        "It sends one built-in effect command (ID 10, speed 50, brightness 50).\n"
+        f"It sends one built-in effect command (ID {args.effect_id}, speed 50, brightness 50).\n"
         "It does not send power/color commands and does not write frames to flash.\n"
         "It uses only FFFF/FF01 and FFFF/FF02.\n"
     )
-    confirmation = input(f'Type exactly "{CONFIRMATION}" to continue: ')
-    if confirmation != CONFIRMATION:
+    expected_confirmation = confirmation_phrase(args.effect_id)
+    confirmation = input(f'Type exactly "{expected_confirmation}" to continue: ')
+    if confirmation != expected_confirmation:
         emit("cancelled", writes_performed=False)
         return 11
-    return await run_probe()
+    return await run_probe(args.effect_id)
 
 
 if __name__ == "__main__":
