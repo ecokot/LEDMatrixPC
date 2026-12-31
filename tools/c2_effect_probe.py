@@ -402,13 +402,12 @@ async def run_cycle(seconds_per_effect: int = DEFAULT_CYCLE_SECONDS) -> int:
                             state_changing_retry=False,
                         )
                         await client.write_gatt_char(write_characteristic, query, response=False)
-                        state = await wait_for_state(
-                            notifications,
-                            timeout=6.0,
-                            expected_mode=0x67,
-                            expected_effect=effect_id,
-                            expected_speed=EFFECT_SPEED,
-                        )
+                        state = await wait_for_state(notifications, timeout=6.0)
+                        if not effect_matches_state(state, effect_id):
+                            raise RuntimeError(
+                                "read-only state query did not confirm the requested effect: "
+                                f"expected={effect_id}, observed={state}"
+                            )
                     emit("cycle_effect_confirmed", effect_id=effect_id, state=state)
                 current_state = state
                 remaining = seconds_per_effect - (asyncio.get_running_loop().time() - started)
