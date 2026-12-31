@@ -145,9 +145,9 @@
 
 **Найден проект с аппаратно проверенной реализацией для product 0xC2:**
 
-- Репозиторий: https://github.com/NathanBland/ha-surplife-ble
-- Зафиксированная версия исходников: commit `3b95e96ccef0422b89d2f6ab416717e3313d3900`.
-- Исследовательский отчёт: [IOTBT_CURTAIN_0xC2_FINDINGS.md](https://github.com/NathanBland/ha-surplife-ble/blob/3b95e96ccef0422b89d2f6ab416717e3313d3900/docs/IOTBT_CURTAIN_0xC2_FINDINGS.md).
+- Портированная реализация: https://github.com/NathanBland/ha-surplife-ble, commit `3b95e96ccef0422b89d2f6ab416717e3313d3900`.
+- Исходная аппаратно проверенная ветка: [oliv3r/ha-surplife-ble, `iotbt-curtain-c2`](https://github.com/oliv3r/ha-surplife-ble/tree/iotbt-curtain-c2); отчёт: [IOTBT_CURTAIN_0xC2_FINDINGS.md](https://github.com/oliv3r/ha-surplife-ble/blob/iotbt-curtain-c2/docs/IOTBT_CURTAIN_0xC2_FINDINGS.md).
+- В `NOTICE.md` портированного проекта прямо указано, что поддержка C2 перенесена из ветки Olliver Schinagl, которая проверила протокол на физическом устройстве. Поэтому это один аппаратный источник и его последующий порт, а не два независимых аппаратных подтверждения.
 - Реализация: [curtain_c2.py](https://github.com/NathanBland/ha-surplife-ble/blob/3b95e96ccef0422b89d2f6ab416717e3313d3900/custom_components/surplife_ble/core/curtain_c2.py), [framing.py](https://github.com/NathanBland/ha-surplife-ble/blob/3b95e96ccef0422b89d2f6ab416717e3313d3900/custom_components/surplife_ble/core/framing.py), [lz4_block.py](https://github.com/NathanBland/ha-surplife-ble/blob/3b95e96ccef0422b89d2f6ab416717e3313d3900/custom_components/surplife_ble/core/lz4_block.py).
 - Лицензия исходного проекта — MIT.
 
