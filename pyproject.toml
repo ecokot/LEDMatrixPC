@@ -1,5 +1,5 @@
 [project]
-name = "ledmatrixpc"
+name = "ledmatrix"
 version = "0.1.0"
 description = "Windows GUI for a 20x20 BLE LED matrix"
 requires-python = ">=3.12"
