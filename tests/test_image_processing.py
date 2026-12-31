@@ -39,7 +39,7 @@ def test_transparent_source_pixels_are_composited_over_background() -> None:
     assert pixels[0] == (0, 0, 255)
 
 
-def test_fill_crops_centered_overflow() -> None
+def test_fill_crops_centered_overflow() -> None:
     source = _solid_image(40, 20, QColor(0, 255, 0))
     _, pixels = render_image(source, fit_mode="fill")
     assert len(pixels) == 400
