@@ -1,4 +1,6 @@
-from ledmatrixpc.device.c2 import parse_state
+import asyncio
+
+from ledmatrixpc.device.c2 import C2Device, parse_state
 
 
 def _state_packet(mode: int, play_mode: int, speed: int = 50) -> bytes:
@@ -34,3 +36,17 @@ def test_parse_wrapped_uploaded_frame_playback_state() -> None:
 
 def test_unrelated_notification_is_ignored() -> None:
     assert parse_state(bytes((1, 2, 3))) is None
+
+
+def test_wait_state_can_confirm_uploaded_frame_mode() -> None:
+    async def run() -> None:
+        device = C2Device()
+        device._notifications.put_nowait(_state_packet(0x67, 10))
+        device._notifications.put_nowait(_state_packet(0x74, 2))
+        state = await device._wait_state(
+            timeout=0.1, expected_mode=0x74, expected_play_mode=2
+        )
+        assert state.mode == 0x74
+        assert state.play_mode == 2
+
+    asyncio.run(run())
