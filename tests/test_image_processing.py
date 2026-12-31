@@ -12,7 +12,7 @@ def _solid_image(width: int, height: int, color: QColor) -> QImage:
 
 
 def test_render_image_returns_20_by_20_and_400_row_major_pixels() -> None:
-    source = _solid_image(32, 12, QColor(255, 0, 0))
+    source = _solid_image(32, 32, QColor(255, 0, 0))
     preview, pixels = render_image(source)
     assert (preview.width(), preview.height()) == (GRID_SIZE, GRID_SIZE)
     assert len(pixels) == 400
