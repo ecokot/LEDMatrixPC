@@ -337,4 +337,4 @@ def make_test_pattern() -> list[tuple[int, int, int]]:
     pixels[(GRID - 1) * GRID] = (0, 0, 255)
     pixels[-1] = (255, 255, 255)
     pixels[(GRID // 2) * GRID + GRID // 2] = (255, 255, 0)
-    return pixels
+    return image_to_frame(pixels, controller_side="left")
