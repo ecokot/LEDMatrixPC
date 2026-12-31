@@ -124,6 +124,8 @@ async def main() -> int:
         services = client.services
         found_write = False
         found_notify = False
+        notify_characteristics = []
+
         for service in services:
             emit(
                 "gatt_service",
@@ -134,6 +136,9 @@ async def main() -> int:
                 uuid = characteristic.uuid.lower()
                 found_write = found_write or uuid == WRITE_UUID
                 found_notify = found_notify or uuid == NOTIFY_UUID
+                if "notify" in characteristic.properties:
+                    notify_characteristics.append(characteristic)
+
                 emit(
                     "gatt_characteristic",
                     service_uuid=service.uuid,
@@ -156,26 +161,60 @@ async def main() -> int:
             "gatt_summary",
             expected_write_characteristic_found=found_write,
             expected_notify_characteristic_found=found_notify,
+            notify_characteristic_count=len(notify_characteristics),
         )
 
-        if not args.no_notify and found_notify:
-            def on_notification(sender: object, data: bytearray) -> None:
-                emit(
-                    "notification",
-                    sender=str(sender),
-                    length=len(data),
-                    hex=data.hex(" "),
-                )
+        if not args.no_notify and notify_characteristics:
+            subscribed = []
 
-            await client.start_notify(NOTIFY_UUID, on_notification)
-            emit("notification_subscription_started", uuid=NOTIFY_UUID)
-            await asyncio.sleep(max(0.0, args.listen_seconds))
-            await client.stop_notify(NOTIFY_UUID)
-            emit("notification_subscription_stopped", uuid=NOTIFY_UUID)
+            for characteristic in notify_characteristics:
+                characteristic_uuid = characteristic.uuid.lower()
+
+                def on_notification(
+                    sender: object,
+                    data: bytearray,
+                    *,
+                    notify_uuid: str = characteristic_uuid,
+                ) -> None:
+                    emit(
+                        "notification",
+                        characteristic_uuid=notify_uuid,
+                        sender=str(sender),
+                        length=len(data),
+                        hex=data.hex(" "),
+                    )
+
+                try:
+                    await client.start_notify(characteristic, on_notification)
+                except Exception as exc:
+                    emit(
+                        "notification_subscription_failed",
+                        uuid=characteristic_uuid,
+                        error_type=type(exc).__name__,
+                        error=str(exc),
+                    )
+                else:
+                    subscribed.append(characteristic)
+                    emit(
+                        "notification_subscription_started",
+                        uuid=characteristic_uuid,
+                    )
+
+            if subscribed:
+                await asyncio.sleep(max(0.0, args.listen_seconds))
+
+            for characteristic in subscribed:
+                try:
+                    await client.stop_notify(characteristic)
+                finally:
+                    emit(
+                        "notification_subscription_stopped",
+                        uuid=characteristic.uuid.lower(),
+                    )
         elif not args.no_notify:
             emit(
                 "notification_subscription_skipped",
-                reason="expected_notify_characteristic_not_found",
+                reason="no_notify_characteristics_found",
             )
 
         emit("inspection_completed", address=device.address, is_connected=client.is_connected)
