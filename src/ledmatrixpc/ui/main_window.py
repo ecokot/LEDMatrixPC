@@ -200,6 +200,7 @@ class MainWindow(QMainWindow):
             self.apply_button.setEnabled(True)
             self.disconnect_button.setEnabled(True)
         except Exception as exc:
+            await self.device.disconnect()
             self.status_label.setText("Подключение не выполнено")
             self._show_error("Ошибка подключения", exc)
             self.connect_button.setEnabled(True)
@@ -207,8 +208,8 @@ class MainWindow(QMainWindow):
     @asyncSlot()
     async def disconnect_device(self) -> None:
         await self.scheduler.stop()
-        self._update_cycle_controls(False)
         await self.device.disconnect()
+        self._update_cycle_controls(False)
         self.apply_button.setEnabled(False)
         self.disconnect_button.setEnabled(False)
         self.connect_button.setEnabled(True)
@@ -375,10 +376,19 @@ class MainWindow(QMainWindow):
         self.cycle_status.setText("Цикл остановлен; последний эффект оставлен активным")
 
     def _update_cycle_controls(self, running: bool) -> None:
-        self.start_cycle_button.setEnabled(not running)
+        self.start_cycle_button.setEnabled(not running and self.device.is_connected)
         self.pause_cycle_button.setEnabled(running)
         self.resume_cycle_button.setEnabled(False)
         self.stop_cycle_button.setEnabled(running)
+        self.repeat_check.setEnabled(not running)
+        self.cycle_table.setEnabled(not running)
+        for button in (
+            self.add_effect_button, self.remove_effect_button, self.up_button,
+            self.down_button, self.save_sequence_button, self.load_sequence_button,
+            self.delete_sequence_button,
+        ):
+            button.setEnabled(not running)
+        self.sequence_combo.setEnabled(not running)
 
     def _show_error(self, title: str, error: Exception) -> None:
         self.status_label.setText(f"Ошибка: {error}")
