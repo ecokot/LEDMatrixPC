@@ -162,7 +162,15 @@ class C2Device:
             raise RuntimeError("BLE-соединение отсутствует.")
         await self._client.write_gatt_char(self._write_characteristic, packet, response=False)
 
-    async def _wait_state(self, timeout: float = 6.0, *, expected_effect: int | None = None, expected_speed: int | None = None) -> DeviceState:
+    async def _wait_state(
+        self,
+        timeout: float = 6.0,
+        *,
+        expected_mode: int | None = None,
+        expected_play_mode: int | None = None,
+        expected_effect: int | None = None,
+        expected_speed: int | None = None,
+    ) -> DeviceState:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         while True:
@@ -174,6 +182,10 @@ class C2Device:
             if state is None or state.product_id != PRODUCT_ID:
                 continue
             self.state = state
+            if expected_mode is not None and state.mode != expected_mode:
+                continue
+            if expected_play_mode is not None and state.play_mode != expected_play_mode:
+                continue
             if expected_effect is not None and (state.mode != 0x67 or state.effect_id != expected_effect):
                 continue
             if expected_speed is not None and state.speed != expected_speed:
