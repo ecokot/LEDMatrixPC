@@ -18,6 +18,7 @@ from ledmatrixpc.effects.scheduler import EffectScheduler
 from ledmatrixpc.effects.sequences import SequenceItem, decode_sequences, encode_sequences, validate_sequence
 from ledmatrixpc.ui.animation_tab import AnimationTab
 from ledmatrixpc.ui.image_tab import StaticImageTab
+from ledmatrixpc.ui.text_tab import TextTab
 
 
 class MainWindow(QMainWindow):
@@ -139,6 +140,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.image_tab, "Изображение")
         self.animation_tab = AnimationTab()
         self.tabs.addTab(self.animation_tab, "GIF")
+        self.text_tab = TextTab()
+        self.tabs.addTab(self.text_tab, "Текст")
         layout.addWidget(self.tabs)
         self.status_label = QLabel("Не подключено")
         layout.addWidget(self.status_label)
