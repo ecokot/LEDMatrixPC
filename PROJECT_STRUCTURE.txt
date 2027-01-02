@@ -8,61 +8,44 @@ LEDMatrixPC/
 │   ├── DEVELOPMENT_HISTORY.md
 │   ├── stage-00/
 │   │   ├── task/
-│   │   │   ├── LA-00-01.md
-│   │   │   └── LA-00-02.md
 │   │   ├── research/
-│   │   │   └── initial-findings.md
 │   │   └── report/
-│   │       └── LA-00-02-effect-10-validation.md
 │   ├── stage-01/
 │   │   ├── task/
-│   │   │   └── LA-01-01.md
 │   │   └── report/
-│   │       └── LA-01-01.md
 │   ├── stage-02/
 │   │   ├── task/
-│   │   │   └── LA-02-01.md
 │   │   └── report/
-│   │       └── LA-02-01.md
-│   └── stage-03/
-│       ├── task/
-│       │   └── LA-03-01.md
-│       └── report/
-│           └── LA-03-01.md
+│   ├── stage-03/
+│   │   ├── task/
+│   │   └── report/
+│   └── stage-04/
+│       └── task/
+│           └── LA-04-01.md
 ├── src/
 │   └── ledmatrixpc/
-│       ├── __init__.py
 │       ├── app/
-│       │   ├── __init__.py
-│       │   └── main.py
 │       ├── device/
-│       │   ├── __init__.py
-│       │   └── c2.py
 │       ├── media/
-│       │   ├── __init__.py
 │       │   ├── images.py
-│       │   └── animation.py
+│       │   ├── animation.py
+│       │   └── text.py
 │       ├── effects/
-│       │   ├── __init__.py
-│       │   ├── catalog.py
-│       │   ├── scheduler.py
-│       │   └── sequences.py
 │       ├── protocol/
-│       │   ├── __init__.py
-│       │   └── c2.py
 │       └── ui/
 │           ├── main_window.py
 │           ├── image_tab.py
-│           └── animation_tab.py
+│           ├── animation_tab.py
+│           └── text_tab.py
 ├── tests/
 │   ├── test_c2_device_state.py
 │   ├── test_image_processing.py
 │   ├── test_gif_animation.py
+│   ├── test_text_animation.py
 │   ├── test_c2_upload_guard.py
 │   ├── test_effect_scheduler.py
 │   └── test_effect_sequences.py
 └── tools/
-    ├── __init__.py
     ├── README.md
     ├── ble_inspect.py
     ├── c2_effect_probe.py
@@ -72,13 +55,13 @@ LEDMatrixPC/
 ## Назначение основных частей
 
 - `src/ledmatrixpc/app` — точка входа приложения и запуск Qt/asyncio event loop.
-- `src/ledmatrixpc/ui` — PySide6 GUI, вкладки статичных изображений и локального GIF-предпросмотра.
+- `src/ledmatrixpc/ui` — PySide6 GUI, вкладки статичных изображений, локального GIF-предпросмотра и бегущей строки.
 - `src/ledmatrixpc/device` — BLE-подключение, проверка профиля C2, команды эффектов и ACK-driven однокадровая загрузка.
-- `src/ledmatrixpc/media` — подготовка статичных изображений и GIF-анимаций в сетку 20×20.
+- `src/ledmatrixpc/media` — подготовка статичных изображений, GIF-анимаций и кадров бегущей строки для сетки 20×20.
 - `src/ledmatrixpc/effects` — каталог встроенных эффектов, пользовательские последовательности и планировщик.
 - `src/ledmatrixpc/protocol` — общие builders/parsers протокола C2.
-- `tests` — автоматические тесты состояния устройства, обработки изображений/GIF, последовательностей и планировщика.
+- `tests` — автоматические тесты состояния устройства, обработки изображений/GIF/текста, последовательностей и планировщика.
 - `tools` — диагностические инструменты; `c2_protocol.py` оставлен совместимым фасадом к общему protocol package.
-- `docs/stage-00`–`docs/stage-03` — постановки, исследовательские материалы и отчёты этапов.
+- `docs/stage-00`–`docs/stage-04` — постановки, исследовательские материалы и отчёты этапов.
 
-Бегущая строка и передача GIF на физическую матрицу пока не реализованы.
+Генерация и локальный предпросмотр бегущей строки реализуются в LA-04-01. Передача GIF и текста на физическую матрицу не реализована.
