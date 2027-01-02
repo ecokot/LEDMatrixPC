@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtGui import QImage, QImageReader
+from PySide6.QtGui import QGuiApplication, QImage, QMovie
 
 from ledmatrixpc.media.images import RGBPixel, render_image
 
@@ -48,11 +48,12 @@ def load_gif(
     max_frames: int = DEFAULT_MAX_FRAMES,
     max_decoded_bytes: int = DEFAULT_MAX_DECODED_BYTES,
 ) -> Animation:
-    """Decode a GIF using Qt's animation handler and prepare each full frame.
+    """Decode composed GIF frames with Qt's animation handler.
 
-    QImageReader's GIF handler is responsible for composing partial frames and
-    applying GIF transparency/disposal before each image is returned.
-    Only the resulting 20x20 images are retained in the returned animation.
+    QMovie composes partial frames and applies transparency/disposal before
+    exposing currentImage(). A QGuiApplication must already exist; the desktop
+    application provides one, and tests create an offscreen application.
+    Only prepared 20x20 images are retained in the returned animation.
     """
     if max_frames < 1:
         raise ValueError("Ограничение числа кадров должно быть положительным.")
@@ -62,18 +63,15 @@ def load_gif(
     path = Path(filename)
     if not path.is_file():
         raise ValueError("GIF-файл не найден.")
-    reader = QImageReader(str(path))
-    reader.setFormat(b"gif")
-    if not reader.canRead():
-        raise ValueError(f"Не удалось открыть GIF: {reader.errorString()}")
+    if QGuiApplication.instance() is None:
+        raise RuntimeError("Для декодирования GIF требуется запущенное Qt GUI-приложение.")
 
-    canvas_size = reader.size()
-    if canvas_size.isValid():
-        frame_bytes = canvas_size.width() * canvas_size.height() * 4
-        if frame_bytes > max_decoded_bytes:
-            raise ValueError("Размер кадра GIF превышает ограничение памяти.")
+    movie = QMovie(str(path))
+    movie.setCacheMode(QMovie.CacheMode.CacheNone)
+    if not movie.isValid():
+        raise ValueError(f"Не удалось открыть GIF: {movie.lastErrorString()}")
 
-    known_count = reader.imageCount()
+    known_count = movie.frameCount()
     if known_count > max_frames:
         raise ValueError(
             f"В GIF {known_count} кадров; допустимо не более {max_frames}."
@@ -83,27 +81,18 @@ def load_gif(
     decoded_bytes = 0
     frame_index = 0
 
-    while True:
-        if frame_index:
-            if not reader.jumpToNextImage():
-                break
-        if frame_index >= max_frames:
-            raise ValueError(
-                f"В GIF больше {max_frames} кадров; увеличь ограничение "
-                "или подготовь файл с меньшим числом кадров."
-            )
+    while frame_index < max_frames:
+        if not movie.jumpToFrame(frame_index):
+            break
 
-        decoded = reader.read()
+        decoded = movie.currentImage()
         if decoded.isNull():
-            if not frames:
-                raise ValueError(f"Не удалось прочитать GIF: {reader.errorString()}")
             raise ValueError(
-                f"Ошибка чтения кадра {frame_index + 1}: {reader.errorString()}"
+                f"Не удалось прочитать кадр {frame_index + 1}: "
+                f"{movie.lastErrorString()}"
             )
 
-        width = decoded.width()
-        height = decoded.height()
-        frame_bytes = width * height * 4
+        frame_bytes = decoded.width() * decoded.height() * 4
         decoded_bytes += frame_bytes
         if decoded_bytes > max_decoded_bytes:
             raise ValueError(
@@ -115,7 +104,7 @@ def load_gif(
             fit_mode=fit_mode,
             background=background,
         )
-        delay = reader.nextImageDelay()
+        delay = movie.nextFrameDelay()
         duration_ms = max(
             MIN_FRAME_DURATION_MS,
             delay if delay > 0 else DEFAULT_FRAME_DURATION_MS,
@@ -129,6 +118,13 @@ def load_gif(
         )
         frame_index += 1
 
+    if frame_index == max_frames and (known_count < 0 or known_count > max_frames):
+        if movie.jumpToFrame(max_frames):
+            raise ValueError(
+                f"В GIF больше {max_frames} кадров; увеличь ограничение "
+                "или подготовь файл с меньшим числом кадров."
+            )
+
     if not frames:
         raise ValueError("GIF не содержит кадров.")
-    return Animation(tuple(frames), reader.loopCount())
+    return Animation(tuple(frames), movie.loopCount())
