@@ -105,8 +105,8 @@ def test_load_gif_composites_transparent_partial_frame(tmp_path) -> None:
     animation = load_gif(path)
 
     assert animation.frame_count == 2
-    assert animation.frames[1].pixels[0] == (255, 0, 0)
-    assert animation.frames[1].pixels[1] == (255, 0, 0)
+    assert animation.frames[1].pixels[10 * 20] == (255, 0, 0)
+    assert animation.frames[1].pixels[10 * 20 + 19] == (255, 0, 0)
 
 
 def test_load_gif_applies_restore_background_disposal(tmp_path) -> None:
@@ -116,8 +116,8 @@ def test_load_gif_applies_restore_background_disposal(tmp_path) -> None:
     animation = load_gif(path)
 
     assert animation.frame_count == 3
-    assert animation.frames[2].pixels[0] == (0, 0, 0)
-    assert animation.frames[2].pixels[1] == (0, 255, 0)
+    assert animation.frames[2].pixels[10 * 20] == (0, 0, 0)
+    assert animation.frames[2].pixels[10 * 20 + 19] == (0, 255, 0)
 
 
 def test_load_gif_rejects_missing_file(tmp_path) -> None:
@@ -129,7 +129,7 @@ def test_load_gif_enforces_frame_limit(tmp_path) -> None:
     path = tmp_path / "two-frames.gif"
     path.write_bytes(_two_frame_gif())
 
-    with pytest.raises(ValueError, match="больше 1 кадров"):
+    with pytest.raises(ValueError, match="не более 1"):
         load_gif(path, max_frames=1)
 
 
