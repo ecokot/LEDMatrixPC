@@ -93,7 +93,10 @@ def test_load_gif_decodes_frames_and_preserves_frame_delays(tmp_path) -> None:
     assert animation.frame_count == 2
     assert [frame.duration_ms for frame in animation.frames] == [50, 100]
     assert animation.total_duration_ms == 150
-    assert all((frame.image.width(), frame.image.height()) == (20, 20) for frame in animation.frames)
+    assert all(
+        (frame.image.width(), frame.image.height()) == (20, 20)
+        for frame in animation.frames
+    )
     assert animation.frames[0].pixels[0] == (0, 0, 0)
     assert animation.frames[1].pixels[0] == (255, 0, 0)
 
@@ -133,13 +136,13 @@ def test_load_gif_enforces_frame_limit(tmp_path) -> None:
         load_gif(path, max_frames=1)
 
 
-
 def test_load_gif_enforces_decoded_memory_limit(tmp_path) -> None:
     path = tmp_path / "two-frames.gif"
     path.write_bytes(_two_frame_gif())
 
     with pytest.raises(ValueError, match="ограничение памяти"):
         load_gif(path, max_decoded_bytes=4)
+
 
 def test_load_gif_rejects_invalid_limits(tmp_path) -> None:
     path = tmp_path / "two-frames.gif"
