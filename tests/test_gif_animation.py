@@ -133,6 +133,14 @@ def test_load_gif_enforces_frame_limit(tmp_path) -> None:
         load_gif(path, max_frames=1)
 
 
+
+def test_load_gif_enforces_decoded_memory_limit(tmp_path) -> None:
+    path = tmp_path / "two-frames.gif"
+    path.write_bytes(_two_frame_gif())
+
+    with pytest.raises(ValueError, match="ограничение памяти"):
+        load_gif(path, max_decoded_bytes=4)
+
 def test_load_gif_rejects_invalid_limits(tmp_path) -> None:
     path = tmp_path / "two-frames.gif"
     path.write_bytes(_two_frame_gif())
