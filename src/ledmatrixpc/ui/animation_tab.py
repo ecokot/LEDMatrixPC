@@ -123,6 +123,7 @@ class AnimationTab(QWidget):
         self.preview_label.setText("Предпросмотр 20×20 появится здесь")
         self.preview_label.setPixmap(QPixmap())
         self.info_label.setText("GIF не загружен")
+        self.file_label.setText("Файл не выбран")
         try:
             animation = load_gif(
                 filename,
