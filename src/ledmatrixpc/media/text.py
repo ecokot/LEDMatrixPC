@@ -73,7 +73,7 @@ def generate_text_animation(
 
     frames: list[AnimationFrame] = []
     positions = range(frame_count)
-    if direction == "right-to-left":
+    if direction == "left-to-right":
         positions = reversed(range(frame_count))
 
     for offset in positions:
