@@ -62,7 +62,7 @@ def _partial_transparency_gif() -> bytes:
     palette = b"\x00\x00\x00\xFF\x00\x00"
     return (
         _header(2, 1, palette)
-        + _frame(5, 0, 2, 1, b"\x4C\x50\x01")
+        + _frame(5, 0, 2, 1, b"\x4C\x0A")
         + _frame(5, 0, 1, 1, b"\x44\x01", transparent=0)
         + b"\x3B"
     )
@@ -77,7 +77,7 @@ def _disposal_gif() -> bytes:
     )
     return (
         _header(2, 1, palette)
-        + _frame(5, 0, 2, 1, b"\x4C\x50\x01")
+        + _frame(5, 0, 2, 1, b"\x4C\x0A")
         + _frame(5, 0, 1, 1, b"\x54\x01", disposal=2)
         + _frame(5, 1, 1, 1, b"\x5C\x01")
         + b"\x3B"
