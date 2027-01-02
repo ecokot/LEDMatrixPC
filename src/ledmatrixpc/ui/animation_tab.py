@@ -80,6 +80,7 @@ class AnimationTab(QWidget):
 
         controls = QHBoxLayout()
         self.play_button = QPushButton("Старт")
+        self.play_button.setEnabled(False)
         self.repeat_check = QCheckBox("Повтор")
         self.repeat_check.setChecked(True)
         self.speed_slider = QSlider(Qt.Orientation.Horizontal)
@@ -116,6 +117,12 @@ class AnimationTab(QWidget):
 
     def _load_file(self, filename: str) -> None:
         self._stop_playback()
+        self.animation = None
+        self.filename = None
+        self.play_button.setEnabled(False)
+        self.preview_label.setText("Предпросмотр 20×20 появится здесь")
+        self.preview_label.setPixmap(QPixmap())
+        self.info_label.setText("GIF не загружен")
         try:
             animation = load_gif(
                 filename,
