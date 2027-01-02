@@ -16,6 +16,7 @@ from ledmatrixpc.device.c2 import C2Device, DeviceState
 from ledmatrixpc.effects.catalog import EFFECTS, EFFECT_BY_ID
 from ledmatrixpc.effects.scheduler import EffectScheduler
 from ledmatrixpc.effects.sequences import SequenceItem, decode_sequences, encode_sequences, validate_sequence
+from ledmatrixpc.ui.animation_tab import AnimationTab
 from ledmatrixpc.ui.image_tab import StaticImageTab
 
 
@@ -136,6 +137,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(effects_tab, "Эффекты")
         self.image_tab = StaticImageTab(self.device, self._image_upload_busy_changed)
         self.tabs.addTab(self.image_tab, "Изображение")
+        self.animation_tab = AnimationTab()
+        self.tabs.addTab(self.animation_tab, "GIF")
         layout.addWidget(self.tabs)
         self.status_label = QLabel("Не подключено")
         layout.addWidget(self.status_label)
