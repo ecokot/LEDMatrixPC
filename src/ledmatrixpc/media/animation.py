@@ -69,11 +69,9 @@ def load_gif(
 
     canvas_size = reader.size()
     if canvas_size.isValid():
-        estimated_frame_bytes = canvas_size.width() * canvas_size.height() * 4
-        if estimated_frame_bytes > max_decoded_bytes:
+        frame_bytes = canvas_size.width() * canvas_size.height() * 4
+        if frame_bytes > max_decoded_bytes:
             raise ValueError("Размер кадра GIF превышает ограничение памяти.")
-    else:
-        estimated_frame_bytes = 0
 
     known_count = reader.imageCount()
     if known_count > max_frames:
