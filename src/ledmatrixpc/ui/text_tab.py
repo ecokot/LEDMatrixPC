@@ -107,18 +107,28 @@ class TextTab(QWidget):
         self.interval_slider.valueChanged.connect(self._interval_changed)
         self.text_color_button.clicked.connect(self.choose_text_color)
         self.background_button.clicked.connect(self.choose_background)
+        self.text_input.editingFinished.connect(self._regenerate_if_available)
+        self.font_combo.currentTextChanged.connect(self._regenerate_if_available)
+        self.font_size.valueChanged.connect(self._regenerate_if_available)
+        self.direction_combo.currentIndexChanged.connect(self._regenerate_if_available)
 
     def choose_text_color(self) -> None:
         color = QColorDialog.getColor(QColor(*self.text_color), self, "Цвет текста")
         if color.isValid():
             self.text_color = (color.red(), color.green(), color.blue())
             self.text_color_label.setText(color.name().upper())
+            self._regenerate_if_available()
 
     def choose_background(self) -> None:
         color = QColorDialog.getColor(QColor(*self.background), self, "Цвет фона")
         if color.isValid():
             self.background = (color.red(), color.green(), color.blue())
             self.background_label.setText(color.name().upper())
+            self._regenerate_if_available()
+
+    def _regenerate_if_available(self, *_args: object) -> None:
+        if self.animation is not None and self.text_input.text().strip():
+            self.generate()
 
     def generate(self) -> None:
         self._stop_playback()
@@ -188,7 +198,7 @@ class TextTab(QWidget):
 
     def _schedule_frame(self) -> None:
         if self._playing and self.animation is not None:
-            self.timer.start(self.animation.frames[self.current_index].duration_ms)
+            self.timer.start(self.interval_slider.value())
 
     def _advance(self) -> None:
         if not self._playing or self.animation is None:
