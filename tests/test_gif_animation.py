@@ -46,53 +46,53 @@ def _frame(
         control_flags |= 0x01
         transparent_index = transparent
     control = (
-        b"\\x21\\xF9\\x04"
+        b"\x21\xF9\x04"
         + bytes((control_flags, delay, 0, transparent_index, 0))
     )
     descriptor = (
-        b"\\x2C"
+        b"\x2C"
         + left.to_bytes(2, "little")
-        + b"\\x00\\x00"
+        + b"\x00\x00"
         + width.to_bytes(2, "little")
         + height.to_bytes(2, "little")
-        + b"\\x00"
+        + b"\x00"
     )
-    return control + descriptor + b"\\x02" + bytes((len(compressed),)) + compressed + b"\\x00"
+    return control + descriptor + b"\x02" + bytes((len(compressed),)) + compressed + b"\x00"
 
 
 def _two_frame_gif() -> bytes:
-    palette = b"\\x00\\x00\\x00\\xFF\\x00\\x00"
+    palette = b"\x00\x00\x00\xFF\x00\x00"
     return (
         _header(1, 1, palette)
-        + _frame(5, 0, 1, 1, b"\\x44\\x01")
-        + _frame(10, 0, 1, 1, b"\\x4C\\x01")
-        + b"\\x3B"
+        + _frame(5, 0, 1, 1, b"\x44\x01")
+        + _frame(10, 0, 1, 1, b"\x4C\x01")
+        + b"\x3B"
     )
 
 
 def _partial_transparency_gif() -> bytes:
-    palette = b"\\x00\\x00\\x00\\xFF\\x00\\x00"
+    palette = b"\x00\x00\x00\xFF\x00\x00"
     return (
         _header(2, 1, palette)
-        + _frame(5, 0, 2, 1, b"\\x4C\\x0A")
-        + _frame(5, 0, 1, 1, b"\\x44\\x01", transparent=0)
-        + b"\\x3B"
+        + _frame(5, 0, 2, 1, b"\x4C\x0A")
+        + _frame(5, 0, 1, 1, b"\x44\x01", transparent=0)
+        + b"\x3B"
     )
 
 
 def _disposal_gif() -> bytes:
     palette = (
-        b"\\x00\\x00\\x00"  # background: black
-        + b"\\xFF\\x00\\x00"  # red
-        + b"\\x00\\x00\\xFF"  # blue
-        + b"\\x00\\xFF\\x00"  # green
+        b"\x00\x00\x00"  # background: black
+        + b"\xFF\x00\x00"  # red
+        + b"\x00\x00\xFF"  # blue
+        + b"\x00\xFF\x00"  # green
     )
     return (
         _header(2, 1, palette)
-        + _frame(5, 0, 2, 1, b"\\x4C\\x0A")
-        + _frame(5, 0, 1, 1, b"\\x54\\x01", disposal=2)
-        + _frame(5, 1, 1, 1, b"\\x5C\\x01")
-        + b"\\x3B"
+        + _frame(5, 0, 2, 1, b"\x4C\x0A")
+        + _frame(5, 0, 1, 1, b"\x54\x01", disposal=2)
+        + _frame(5, 1, 1, 1, b"\x5C\x01")
+        + b"\x3B"
     )
 
 
