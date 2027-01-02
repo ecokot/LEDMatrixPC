@@ -118,12 +118,11 @@ def load_gif(
         )
         frame_index += 1
 
-    if frame_index == max_frames and (known_count < 0 or known_count > max_frames):
-        if movie.jumpToFrame(max_frames):
-            raise ValueError(
-                f"В GIF больше {max_frames} кадров; увеличь ограничение "
-                "или подготовь файл с меньшим числом кадров."
-            )
+    if frame_index == max_frames and movie.jumpToFrame(max_frames):
+        raise ValueError(
+            f"В GIF больше {max_frames} кадров; увеличь ограничение "
+            "или подготовь файл с меньшим числом кадров."
+        )
 
     if not frames:
         raise ValueError("GIF не содержит кадров.")
